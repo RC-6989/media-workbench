@@ -724,3 +724,5 @@ export function media(id, root) {
   };
   return cleanup;
 }
+
+export { canvas, seek, download };
