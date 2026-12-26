@@ -41,7 +41,9 @@ export async function checkClip(page){
     if(frame===29)assert.equal(x,'');
     if(!x)continue;
     const [tx,ty]=truth[frame];
-    errors.push(Math.hypot(x-tx,y-ty));
+    const error=Math.hypot(x-tx,y-ty);
+    if(error>4)console.log("Large error at frame",frame,error, x,y,tx,ty);
+    errors.push(error);
   }
   errors.sort((a,b)=>a-b);
   console.log('H.264 markerless fixture',errors.length,'/60 tracked, median error',errors[errors.length>>1], 'p95',errors[Math.floor(.95*errors.length)]);

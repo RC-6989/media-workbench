@@ -515,6 +515,7 @@ export function pen(id, root) {
       return;
     }
     sample = null;
+    $("offset").value=60;$("distance").textContent="60%";
     $("fps").value = 30;
     status.textContent = "Opening video…";
     video = document.createElement("video");
@@ -770,7 +771,9 @@ export function pen(id, root) {
       for(let j=0;j<count;j++){
         const i=positions[j],t=from+i/fps;
         if(plain && (i===anchor || i===anchor-1))follow=followBarrel(seed.gray,source.width,source.height,seed.a,seed.b,+$("diameter").value);
-        if (video) await waitForFrame(video, t, controller.signal);
+        // A timestamp rounded to the previous frame boundary can return
+        // the preceding decoded image. Step 1 ms inside the desired frame.
+        if (video) await waitForFrame(video, Math.min(t+.001,duration-.0001), controller.signal);
         controller.signal.throwIfAborted();
         show(t);
         if(plain){

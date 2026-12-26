@@ -189,6 +189,10 @@ async function render() {
               : ["Video", "Audio"].includes(tool[3])
                 ? "media"
                 : "images";
+    let nesting=0;
+    root.addEventListener("dragenter",()=>{nesting++;root.classList.add("dragging");});
+    root.addEventListener("dragleave",()=>{if(--nesting<=0){nesting=0;root.classList.remove("dragging");}});
+    root.addEventListener("drop",()=>{nesting=0;root.classList.remove("dragging");});
     try {
       const fn = (await import("./" + mod + ".js"))[mod];
       if (root.isConnected) cleanup = mod === "strip" ? fn(root) : fn(id, root);
@@ -222,7 +226,10 @@ async function render() {
     const b = document.createElement("button");
     b.innerHTML = icon(k) + (k === "Tools" ? "All tools" : k);
     b.className = k === category ? "active" : "";
+    b.setAttribute("aria-pressed",k===category);
     b.onclick = () => {
+      $(".filters .active").setAttribute("aria-pressed","false");
+      b.setAttribute("aria-pressed","true");
       $(".filters .active").className = "";
       b.className = "active";
       category = k;

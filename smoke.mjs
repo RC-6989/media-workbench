@@ -51,6 +51,10 @@ try {
     for await (const chunk of stream) bytes+=chunk.length;
     assert.ok(bytes > 40);
     if(hash==='#pen') await checkClip(page).catch(err=>{console.log('Video test',err);errors.push('H.264 '+err.message);});
+    await page.setViewportSize({width:390,height:844});
+    const overflow=await page.evaluate(()=>[...document.querySelectorAll('#mount, #mount *')].filter(n=>n.offsetWidth&&n.getBoundingClientRect().right>innerWidth+1).map(n=>[n.tagName,n.className,n.getBoundingClientRect().right]).slice(0,4));
+    if(overflow.length)console.log("Overflow",hash,JSON.stringify(overflow));
+    await page.setViewportSize({width:1280,height:800});
     await page.getByRole('link',{name:'All tools',exact:true}).click();
   }
   await page.setViewportSize({width:390,height:844});

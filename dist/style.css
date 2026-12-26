@@ -636,3 +636,10 @@ main:has(#work){padding-top:30px}
   .sound-lab [data-chart]{min-height:165px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+#mount .pen-view{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+#mount .pen-view [data-source]{width:auto!important;max-height:100%;max-width:100%;justify-self:center;align-self:center}
+#mount .img-stage{align-self:center}
+#mount .img-stage [data-results]:empty{display:none}
+#mount .img-adjust [data-note]{font-size:.85rem;color:#5a5a64;line-height:1.48}
+#mount .img-adjust label select{max-width:100%}
