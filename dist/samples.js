@@ -2,22 +2,10 @@
 const library={
   pen:["Calligraphy in motion","Follow the nib across a line of cursive.","writing","lettering.mp4"],
   strip:["Mountain in eight pieces","Match the ridgeline across eight shuffled strips.","../peak","../peak.jpg"],
-  clean:["A Ljubljana crosswalk","Compare passing pedestrians with the rebuilt street.","street-view","street.mp4"],
-  motion:["Headlights in Cologne","Map the cars moving through the intersection.","headlights","night-drive.mp4"],
   cuts:["Three city views","Locate the two edits in this six-second reel.","bus","cities.mp4"],
   scan:["A tilted receipt","Check the corners and straighten the voucher.","receipt","receipt.jpg"],
-  track:["Red car in traffic","Follow a sedan as it passes a bus.","traffic","sedan.mp4"],
-  light:["Golden Gate at night","Blend headlights into continuous trails.","golden-gate","bridge.mp4"],
-  finish:["Cyclist crossing","See when the wheels reach the line.","bike","crosswalk.mp4"],
-  ink:["Lincoln’s handwriting","Lift the ink from an 1863 manuscript.","manuscript","manuscript.jpg"],
+  ink:["Lincoln’s handwriting","Lift the ink from a historic manuscript.","manuscript","manuscript.jpg"],
   diff:["One second apart","Spot what moved between two street photos.","cyclists","cyclists.jpg","crossing.jpg"],
-  frames:["San Francisco transit","Explore nine moments in a bus ride.","bus","buses.mp4"],
-  palette:["Alpine lake","Pull a palette from the water and mountains.","../lake","../lake.jpg"],
-  redact:["A postcard from 1905","Inspect the address mask or draw another.","postcard","postcard.jpg"],
-  resize:["Travel collection","Convert three photographs together.","../peak","../lake.jpg","../peak.jpg","golden-gate.jpg"],
-  hum:["Mains hum in Poland","Inspect the frequency drift in a 5.5-second recording.","mains","mains.wav"],
-  room:["A single hand clap","Measure the sound fading after the clap.","clap","clap.wav"],
-  stereo:["Night traffic in Cologne","Compare arrival times as cars pass the microphones.","cologne","cologne.wav"]
 };
 const asset=name=>new URL('./samples/'+name,import.meta.url).href;
 export function cover(id){

@@ -55,3 +55,31 @@
 #mount .compact .panel .row{justify-content:flex-start}
 #mount .pen-view.portrait [data-source]{height:auto;width:100%!important;object-fit:contain}
 }
+
+#mount .trace-tools{background:#f5f5f7;padding:15px 18px;border-radius:16px;margin:12px auto}
+#mount .trace-tools .row{margin:4px 0 12px}
+.trace-sliders{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;margin:18px 0}
+#mount .trace-sliders label{display:grid;grid-template-columns:5.6em minmax(0,1fr) 3em;align-items:center;gap:6px}
+#mount .trace-sliders output{text-align:right}
+#mount .trace-sliders input{width:100%;min-width:0}
+#mount [data-confidence]{font-size:.9rem}
+[data-erase][aria-pressed=true]{color:#b41e39;background:#ffe7ec;border-color:#ffbdcc}
+[data-trace].erasing{cursor:crosshair;touch-action:none}
+#mount .pen-view:has([data-trace]){border:1px solid var(--line);background:white}
+#mount [data-gaps]{display:flex;gap:8px;flex-wrap:wrap;max-height:150px;overflow:auto}
+#mount [data-gaps] button{color:#075bb4;border:none;font-size:.84rem;min-height:35px}
+#mount.csv-only .pen-toolbar,#mount.csv-only .pen-panes>div:first-child h3,#mount.csv-only .pen-panes>div:first-child .pen-view,#mount.csv-only [data-play],#mount.csv-only .pen-settings>*:not([data-barrel]),#mount.csv-only [data-barrel] label:last-child{display:none}
+#mount.csv-only .pen-panes{display:flex;flex-direction:column-reverse;gap:0;max-width:750px;margin-inline:auto}
+#mount .pen-view.portrait{height:min(55vh,440px)}
+#mount .pen-view.portrait [data-source]{width:auto!important;height:100%;max-width:100%;max-height:100%;object-fit:fill}
+#mount .compact .panel .row{flex-wrap:wrap}
+#mount .pen-toolbar .segments button{white-space:nowrap}
+@media(max-width:760px){
+.trace-sliders{grid-template-columns:1fr}
+#mount .trace-tools{padding:13px}
+#mount .trace-tools .row button{flex:1 0 auto;font-size:.84rem;padding:7px 10px}
+#mount .pen-toolbar .segments button{font-size:.84rem;padding-inline:7px}
+#mount .pen-view.portrait{height:min(54vh,416px)}
+#mount.reviewing .pen-view.portrait{height:32vh}
+#mount .pen-settings label{flex-wrap:wrap}
+}

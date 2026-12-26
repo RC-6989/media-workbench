@@ -12,7 +12,7 @@ try {
   page.on('console',m=>{if(m.type()==='error')console.log('Browser',m.text())});
   await page.goto('http://127.0.0.1:8040/');
   const links = await page.locator('.card a').evaluateAll(a => a.map(el => el.hash));
-  assert.equal(links.length, 18);
+  assert.deepEqual(links,["#pen","#strip","#scan","#ink","#diff","#cuts"]);
   for (const hash of links) {
     console.log('Checking', hash);
     await page.locator('.card a[href="'+hash+'"]').click();
@@ -26,16 +26,6 @@ try {
     } else {
       if (hash === '#scan') await mount.getByText('Preview scan').click();
 
-      if (hash === '#redact') {
-        const canvas = mount.locator('canvas');
-        await canvas.waitFor({state:'visible'});
-        await canvas.scrollIntoViewIfNeeded();
-        const rect = await canvas.boundingBox();
-        await page.mouse.move(rect.x+40,rect.y+40);
-        await page.mouse.down();
-        await page.mouse.move(rect.x+140,rect.y+85);
-        await page.mouse.up();
-      }
     }
     if (hash==='#pen') {
       await mount.locator('[data-post]').waitFor().catch(async err=>{console.log(await mount.innerText());throw err;});
@@ -44,15 +34,28 @@ try {
       assert.ok(parseInt(quality)>=80);
       console.log("PHOTOtrace="+(await mount.locator('[data-trace]').screenshot({type:"jpeg"})).toString("base64"));
     }
-    const save = hash === '#resize' ? mount.locator('a[download]').first() :
-      mount.getByRole('button',{name:/Download (PNG|SVG|WAV|CSS|CSV)/}).first();
+    const save = mount.getByRole('button',{name:/Download (PNG|SVG|WAV|CSS|CSV)/}).first();
     const [download] = await Promise.all([page.waitForEvent('download'), save.click()]);
     assert.equal(await download.failure(),null);
     const stream = await download.createReadStream();
     let bytes=0;
     for await (const chunk of stream) bytes+=chunk.length;
     assert.ok(bytes > 40);
-    if (['#track','#cuts','#room','#hum','#stereo'].includes(hash))console.log("Results", hash, (await mount.innerText()).replaceAll("\n"," ").slice(-480));
+    if(hash==='#cuts')await mount.getByText(/2 possible cuts/).waitFor();
+    if(hash==='#cuts')console.log("Results", hash, (await mount.innerText()).replaceAll("\n"," ").slice(-480));
+    if(hash==='#pen'){
+      await mount.locator('[data-rotate]').click();
+      await mount.locator('[data-original]').click();
+      assert.equal(await mount.locator('[data-angle]').inputValue(),'0');
+      const [csv]=await Promise.all([page.waitForEvent('download'),mount.locator('[data-csv]').click()]);
+      const buffer=await (await import("node:fs/promises")).readFile(await csv.path());
+      await mount.locator('input[type=file]').setInputFiles({name:"example.csv",mimeType:"text/csv",buffer});
+      await mount.getByText(/Imported example/).waitFor();
+      await mount.locator('[data-post]').waitFor();
+      await page.setViewportSize({width:390,height:844});
+      assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
+      await page.setViewportSize({width:1280,height:800});
+    }
     if(hash==='#pen') await checkClip(page).catch(err=>{console.log('Video test',err);errors.push('H.264 '+err.message);});
     await page.setViewportSize({width:390,height:844});
     const overflow=await page.evaluate(()=>[...document.querySelectorAll('#mount, #mount *')].filter(n=>n.offsetWidth&&n.getBoundingClientRect().right>innerWidth+1).map(n=>[n.tagName,n.className,n.getBoundingClientRect().right]).slice(0,4));
@@ -68,12 +71,12 @@ try {
     const live = await browser.newPage();
     await live.goto('https://media-workbench-rust.vercel.app/');
     await live.locator('.card').first().waitFor();
-    assert.equal(await live.locator('.card').count(),18);
+    assert.equal(await live.locator('.card').count(),6);
     await live.locator('a[href="#pen"]').click();
     await live.locator('[data-demo]').waitFor();
     assert.equal(live.url(), 'https://media-workbench-rust.vercel.app/#pen');
     await live.locator('[data-demo]').click();
-    await live.locator('[data-run]').waitFor();
+    await live.locator('[data-post]').waitFor();
     console.log('Public deployment verified');
   }
 } finally { await browser.close(); }

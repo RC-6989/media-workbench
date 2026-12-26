@@ -16,74 +16,20 @@ const tools = [
   [
     "pen",
     "Pen motion tracer",
-    "Trace the motion of a visible pen barrel, even when the tip is hidden.",
+    "Reconstruct strokes from a visible nib, grip or pen barrel.",
     "Video"
   ],
   [
     "strip",
     "Document reassembly",
-    "Rebuild a shredded page by matching the edges of vertical strips.",
+    "Match the edges of vertical strips to rebuild a page or photo.",
     "Documents"
-  ],
-  [
-    "hum",
-    "Grid hum analyzer",
-    "Measure tiny shifts in electrical hum and compare them with a reference recording.",
-    "Audio"
-  ],
-  [
-    "clean",
-    "Crowd removal",
-    "Remove passing objects by combining frames from a fixed camera.",
-    "Video"
-  ],
-  [
-    "motion",
-    "Motion trails",
-    "Combine movement across video frames into a single image.",
-    "Video"
-  ],
-  [
-    "room",
-    "Room acoustics",
-    "Estimate reverberation from a clap and compare two spaces.",
-    "Audio"
-  ],
-  [
-    "cuts",
-    "Scene detector",
-    "Find cuts in a video and export a timestamped storyboard.",
-    "Video"
   ],
   [
     "scan",
     "Document scanner",
     "Straighten a photographed page and clean up the contrast.",
     "Documents"
-  ],
-  [
-    "stereo",
-    "Stereo delay",
-    "See which channel leads and spot shifts in timing or polarity.",
-    "Audio"
-  ],
-  [
-    "track",
-    "Color tracker",
-    "Trace a colored object through a video and export its coordinates.",
-    "Video"
-  ],
-  [
-    "light",
-    "Light painting",
-    "Blend the brightest parts of a clip into a long exposure.",
-    "Video"
-  ],
-  [
-    "finish",
-    "Photo finish",
-    "See when objects cross a line by mapping time across an image.",
-    "Video"
   ],
   [
     "ink",
@@ -98,28 +44,10 @@ const tools = [
     "Images"
   ],
   [
-    "frames",
-    "Frame extractor",
-    "Save individual video frames or create a contact sheet.",
+    "cuts",
+    "Scene detector",
+    "Locate hard cuts and review them in a storyboard.",
     "Video"
-  ],
-  [
-    "palette",
-    "Palette picker",
-    "Sample pixels and extract the dominant colors in a photo.",
-    "Images"
-  ],
-  [
-    "redact",
-    "Image redaction",
-    "Permanently cover sensitive details in a copy of your image.",
-    "Images"
-  ],
-  [
-    "resize",
-    "Batch converter",
-    "Resize, compress and convert multiple images in one pass.",
-    "Images"
   ]
 ];
 const $ = (s) => document.querySelector(s),
@@ -132,7 +60,7 @@ let saved = new Set(),
 try {
   saved = new Set(JSON.parse(localStorage.mediaWorkbench || "[]"));
 } catch {}
-const groups = ["Tools", "Documents", "Images", "Video", "Audio"];
+const groups = ["Tools", "Documents", "Images", "Video"];
 function grid(favorites) {
   $("#grid").replaceChildren();
   for (const [id, title, desc, group] of tools) {
@@ -172,7 +100,7 @@ function grid(favorites) {
 async function render() {
   cleanup?.();
   cleanup = null;
-  let id = ({"audio":"hum","trim":"stereo"})[location.hash.slice(1)] || location.hash.slice(1) || "tools",
+  let id = location.hash.slice(1) || "tools",
     tool = tools.find((t) => t[0] === id),
     favorites = id === "saved";
   $("#tabs").innerHTML = ["Tools", "Saved", "Research"]
@@ -193,15 +121,7 @@ async function render() {
     main.innerHTML = `<section id=work><div class="crumb"><a href="#tools">All tools</a><span>/</span>${icon(tool[3])}${tool[3]}</div><div class="banner"><div><h1>${tool[1]}</h1><p>${tool[2]}</p></div></div><section id=mount data-tool="${id}"></section><div class="foot">${icon("shield")} Files stay in this browser. Download before switching tools. <a target="_blank" rel="noopener" href="https://github.com/RC-6989/media-workbench/blob/main/SAMPLES.md">Sample credits</a></div></section>`;
     const root = $("#mount"),
       mod =
-        tool[3]==="Audio" ? "labs" : id === "pen"
-          ? "pen"
-          : ["light", "finish", "clean", "cuts"].includes(id)
-            ? "temporal"
-            : id === "strip"
-              ? "strip"
-              : ["Video", "Audio"].includes(tool[3])
-                ? "media"
-                : "images";
+        id==="pen" ? "pen" : id==="cuts" ? "temporal" : id==="strip" ? "strip" : "images";
     let nesting=0;
     root.addEventListener("dragenter",()=>{nesting++;root.classList.add("dragging");});
     root.addEventListener("dragleave",()=>{if(--nesting<=0){nesting=0;root.classList.remove("dragging");}});
@@ -228,7 +148,7 @@ async function render() {
       .join("");
     return;
   }
-  main.innerHTML = `<div class=heading><div><h1>${favorites ? "Saved tools" : "Media toolkit"}</h1><p>${favorites ? "Your bookmarks in this browser." : "Explore motion, sound, images and documents. Your files stay on your device."}</p></div><label class=search>${icon("search")}<input aria-label="Search tools" type=search placeholder="Search tools"><kbd>/</kbd></label></div><div class=filters></div><section id=grid></section>`;
+  main.innerHTML = `<div class=heading><div><h1>${favorites ? "Saved tools" : "Media toolkit"}</h1><p>${favorites ? "Your bookmarks in this browser." : "Trace handwriting, restore documents and inspect visual changes. Files stay on your device."}</p></div><label class=search>${icon("search")}<input aria-label="Search tools" type=search placeholder="Search tools"><kbd>/</kbd></label></div><div class=filters></div><section id=grid></section>`;
   const input = $(".search input");
   input.value = query;
   input.oninput = () => {
