@@ -24,7 +24,10 @@ try {
       if (hash === '#scan') await mount.getByText('Preview scan').click();
       if (hash === '#resize') await mount.getByText('Convert images').click();
       if (hash === '#redact') {
-        const rect = await mount.locator('canvas').boundingBox();
+        const canvas = mount.locator('canvas');
+        await canvas.waitFor({state:'visible'});
+        await canvas.scrollIntoViewIfNeeded();
+        const rect = await canvas.boundingBox();
         await page.mouse.move(rect.x+40,rect.y+40);
         await page.mouse.down();
         await page.mouse.move(rect.x+140,rect.y+85);
@@ -45,4 +48,15 @@ try {
   await page.locator('.card').first().waitFor();
   assert.ok(await page.evaluate(()=>document.body.scrollWidth <= innerWidth));
   assert.deepEqual(errors,[]);
+  if (process.env.GITHUB_REF === 'refs/heads/main') {
+    const live = await browser.newPage();
+    await live.goto('https://www.rohitchavali.com/media-workbench');
+    await live.locator('.card').first().waitFor();
+    assert.equal(await live.locator('.card').count(),17);
+    await live.locator('a[href="#pen"]').click();
+    await live.locator('[data-demo]').waitFor();
+    await live.goto('https://www.rohitchavali.com/projects');
+    await live.locator('a[href="/media-workbench"]').first().waitFor();
+    console.log('Public deployment verified');
+  }
 } finally { await browser.close(); }
