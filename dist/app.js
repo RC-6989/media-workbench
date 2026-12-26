@@ -175,7 +175,9 @@ async function render() {
     main.innerHTML =
       "<div id=notes><h1>Research notes</h1><p>What did GPT‑6.3 Astra perceive, and what did software compute?</p></div>";
     const notes = $("#notes");
-    const data = await (await fetch("./research.json")).json();
+    const data = await (
+      await fetch(new URL("./research.json", import.meta.url))
+    ).json();
     notes.innerHTML += data
       .map(
         ([a, b, c]) => `<article><h2>${a}</h2><p>${b}</p><p>${c}</p></article>`,

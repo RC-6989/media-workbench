@@ -390,3 +390,6 @@ article p:last-child {
     padding: 18px;
   }
 }
+[hidden] {
+  display: none !important;
+}
