@@ -1,10 +1,10 @@
 # Media Workbench
 
-[Open the toolkit](https://www.rohitchavali.com/media-workbench) · [Research notes](RESEARCH.md)
+[Open the toolkit](https://media-workbench-rust.vercel.app/) · [Research notes](RESEARCH.md)
 
 Media Workbench is a set of 17 browser tools for documents, images, video and audio. Drop in a file, adjust the controls and download the result. Processing happens on your device. No account, API key or model download is required.
 
-[Try pen tracing](https://www.rohitchavali.com/media-workbench#pen) · [Remove moving objects](https://www.rohitchavali.com/media-workbench#clean) · [Detect cuts](https://www.rohitchavali.com/media-workbench#cuts)
+[Try pen tracing](https://media-workbench-rust.vercel.app/#pen) · [Remove moving objects](https://media-workbench-rust.vercel.app/#clean) · [Detect cuts](https://media-workbench-rust.vercel.app/#cuts)
 
 ![Pen motion sample illustration](preview.svg)
 
@@ -19,7 +19,7 @@ Media Workbench is a set of 17 browser tools for documents, images, video and au
 | Computational photography | Crowd removal, light painting, scene detector, photo finish | A clean background, long exposure, scene timeline or time-slice image |
 | Audio | Audio activity, audio trimmer | A timeline of sound and silence or a trimmed, optionally normalized WAV |
 
-Try [document reassembly](https://www.rohitchavali.com/media-workbench#strip). Select **Match edges** on the shuffled mountain photo. Swap any two strips by number and compare the seam score. Download the image or inspect individual joins in the CSV.
+Try [document reassembly](https://media-workbench-rust.vercel.app/#strip). Select **Match edges** on the shuffled mountain photo. Swap any two strips by number and compare the seam score. Download the image or inspect individual joins in the CSV.
 
 ## How it works
 
@@ -33,6 +33,10 @@ Try [document reassembly](https://www.rohitchavali.com/media-workbench#strip). S
 The tools use JavaScript, Canvas and browser media APIs. Only bookmark IDs are saved in local storage. Supported codecs depend on your browser. Export your work before leaving a tool.
 
 The [research brief](RESEARCH.md) examines 12 reported GPT‑6.3 Astra experiments. It separates direct model perception from software-assisted measurements and identifies claims that lack independent verification. Media Workbench works with visible or audible evidence. It does not infer passwords or reconstruct arbitrary cross-cut shreds.
+
+## Deployment
+
+Vercel serves the prebuilt `dist` directory from the domain root. Each tool has a shareable link such as `/#pen`. No build command is needed.
 
 ## Run locally
 

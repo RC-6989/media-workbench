@@ -50,13 +50,14 @@ try {
   assert.deepEqual(errors,[]);
   if (process.env.GITHUB_REF === 'refs/heads/main') {
     const live = await browser.newPage();
-    await live.goto('https://www.rohitchavali.com/media-workbench');
+    await live.goto('https://media-workbench-rust.vercel.app/');
     await live.locator('.card').first().waitFor();
     assert.equal(await live.locator('.card').count(),17);
     await live.locator('a[href="#pen"]').click();
     await live.locator('[data-demo]').waitFor();
-    await live.goto('https://www.rohitchavali.com/projects');
-    await live.locator('a[href="/media-workbench"]').first().waitFor();
+    assert.equal(live.url(), 'https://media-workbench-rust.vercel.app/#pen');
+    await live.locator('[data-demo]').click();
+    await live.locator('[data-run]').waitFor();
     console.log('Public deployment verified');
   }
 } finally { await browser.close(); }
