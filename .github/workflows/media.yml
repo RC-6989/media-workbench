@@ -17,5 +17,6 @@ jobs:
         with:
           node-version: 24
       - run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-pil
-          /usr/bin/python3 prepare.py
+          pip install -q imageio-ffmpeg==0.6.0 pillow==11.3.0
+          ln -s "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$RUNNER_TEMP/ffmpeg"
+          PATH="$RUNNER_TEMP:$PATH" python prepare.py

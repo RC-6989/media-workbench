@@ -11,23 +11,24 @@ def get(pair):
     url="https://upload.wikimedia.org/wikipedia/commons/"+h[:1]+"/"+h[:2]+"/"+urllib.parse.quote(name)
     try:
         call("curl","--retry","2","-LfsS","--max-time","100","-A","MediaWorkbenchSamples/1.0 (https://github.com/RC-6989/media-workbench)",url,"-o",key)
-        print(key,os.path.getsize(key),call("ffprobe","-loglevel","error","-show_entries","format=duration:stream=width,height,channels","-of","csv",key).decode().strip(),flush=True)
+        print(key, os.path.getsize(key), flush=True)
     except Exception as e: print(key,str(e),getattr(e,'stderr',b''),flush=True)
 def show(name,data):
     print("PHOTO"+name+"="+base64.b64encode(data).decode(),flush=True)
-names=dict(pen="Handwriting_Minuscule_Alphabet.webm",night="Traffic_on_bridge_at_night.webm",city="Street_traffic.webm",ball="Bouncy_ball_240fps.webm",hum="MainsBrum50Hz.ogg",room="Clap1.ogg",book="Blisscopy-1.jpg",train="E217Accelerate.ogg",road="Traffic_on_Slovenska_street.webm",metro="London_Underground_1996_Stock_train_departing_a_station.ogg")
+names=dict(pen="Handwriting_Minuscule_Alphabet.webm",night="Traffic_on_bridge_at_night.webm",city="Street_traffic.webm",hum="MainsBrum50Hz.ogg",room="Clap1.ogg",book="Blisscopy-1.jpg",road="Traffic_on_Slovenska_street.webm",post="1905DuPontMillpcardback.jpg",slip="Receipt.jpg",sheet="Paperilasku_20180304.jpg",cars="Cars_Passing_by_at_Night.webm")
 with ThreadPoolExecutor(4) as pool: list(pool.map(get,names.items()))
-for key in names:
-    if not Path(key).exists():continue
+for k,t,num in [('pen',33,3),('pen',38,3),('pen',60,2),('city',17,2),('cars',0,1),('road',0,1)]:
     try:
-        if names[key].endswith(".webm"):
-            show(key,ff("-i",key,"-t",45,"-vf","fps=1/5:start_time=0,scale=224:-2,tile=3x3","-frames:v",1,"-f","mjpeg","-"))
-        elif names[key].endswith(".jpg"):
-            show(key,ff("-i",key,"-vf","scale=250:-2","-f","mjpeg","-"))
-        else:
-            ff("-i",key,"-ar","24000","-ac","2","-f","f32le",key+".raw")
-            callstr="""import fs from 'node:fs';import {hum,room,stereo} from './dist/acoustics.js';
-            let a=new Float32Array(fs.readFileSync('"""+key+""".raw').buffer);let l=a.filter((x,i)=>!(i%2)),r=a.filter((x,i)=>i%2);
-            for(let f of [hum,room,stereo])try{let o=f===stereo?f(l,r,24000):f(l,24000);delete o.rows;console.log(f.name,o)}catch(e){console.log(e.message)}"""
-            print(key,call("node","--input-type=module","-e",callstr).decode())
-    except Exception as e: print(str(e),getattr(e,'stderr',b'')[:280])
+        show(k+str(t),ff("-ss",t,"-i",k,"-vf",f"fps={num},scale=240:-2,tile=4x3","-frames:v",1,"-f","mjpeg","-"))
+    except Exception as e: print(e,getattr(e,'stderr',''))
+for k in ['post','slip','sheet']:
+    try:
+        show(k,ff("-i",k,"-vf","scale=398:-2","-f","mjpeg","-"))
+    except Exception as e: print(e,getattr(e,'stderr',''))
+for k in ['city','road','cars','night']:
+    try:
+        ff("-i",k,"-t",12,"-ar","24000","-ac","2","-f","f32le",k+".raw")
+        print(k,call("node","--input-type=module","-e","""import fs from 'node:fs';import {stereo} from './dist/acoustics.js';
+        let a=new Float32Array(fs.readFileSync('"""+k+""".raw').buffer);let l=a.filter((x,i)=>!(i%2)),r=a.filter((x,i)=>i%2);
+        let o=stereo(l,r,24000);delete o.rows;console.log(o)""").decode())
+    except Exception as e: print(k,getattr(e,'stderr','')[:200])
