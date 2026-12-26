@@ -31,6 +31,7 @@ export function sampleButton(root,id,load){
   function compact(){
     controller?.abort();
     dock.classList.add('compact');
+    action.textContent="Try sample";
   }
   root.addEventListener('change',e=>{if(e.target.files?.length)compact();},true);
   root.addEventListener('drop',compact,true);
@@ -61,7 +62,7 @@ export function sampleButton(root,id,load){
       if(!signal.aborted)note.textContent='Could not open the sample. Check your connection and try again.';
     }finally{
       button.disabled=false;
-      action.textContent=dock.classList.contains('compact')?'Reload sample':'Try sample →';
+      action.textContent=dock.classList.contains('compact')?'Reload':'Try sample →';
     }
   };
 }

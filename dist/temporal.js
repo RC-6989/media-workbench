@@ -398,7 +398,7 @@ export function temporal(id, root) {
       setRange(0, duration);
       if (example) {
         if (id==="light") $("[data-floor]").value=62;
-        if (cuts) level.value=33;
+        if (cuts) level.value=45;
         reset();
         run.click();
       }
@@ -556,7 +556,7 @@ export function temporal(id, root) {
       const t = a + (i * (b - a)) / n;
       progress.textContent = "Sampling " + (i + 1) + " of " + n + "…";
       $("[data-bar]").value = (i + 1) / n * (clean ? 0.7 : 1);
-      if (video) await seek(video, t, signal);
+      if (video) await seek(video, Math.min(t+.001,b-.0001), signal);
       if (i % 6 === 0) await wait();
       if (signal.aborted) return;
       context.drawImage(video, 0, 0, w, h);

@@ -95,3 +95,14 @@
  #mount .compact .pen-import+.sample-card .cover{display:none}
  #mount .compact .pen-import+.sample-card{padding:6px}
 }
+
+@media(max-width:720px){
+ #mount[data-tool=pen] .compact{align-items:center;gap:6px}
+ #mount[data-tool=pen] .compact button{padding:8px 10px;font-size:.845rem}
+ #mount .compact .pen-import .row{gap:5px}
+ #mount .compact .pen-import+.sample-card{border:none;background:#f2f6fc;padding:6px}
+ #mount .compact .pen-import+.sample-card .sample-copy{font-size:.82rem;padding:0 4px}
+ #mount .trace-tools .row button{font-size:.82rem}
+ #mount .pen-toolbar{margin-block:10px}
+ #mount .trace-tools button[data-undo]:disabled{display:none}
+}

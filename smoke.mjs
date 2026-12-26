@@ -18,7 +18,6 @@ try {
     await page.locator('.card a[href="'+hash+'"]').click();
     const mount = page.locator('#mount');
     await mount.locator('.sample-card').waitFor();
-    if(hash==='#pen')console.log('PHOTOopen='+(await page.screenshot({type:"jpeg",quality:58})).toString('base64'));
     await mount.locator('.sample-card').click();
     if (hash === '#strip') {
       await mount.getByText(/Mean seam/).waitFor();
@@ -32,7 +31,6 @@ try {
       const quality=await mount.locator('[data-quality]').innerText();
       console.log('Pen coverage',quality);
       assert.ok(parseInt(quality)>=80);
-      console.log("PHOTOtrace="+(await mount.locator('[data-trace]').screenshot({type:"jpeg"})).toString("base64"));
     }
     const save = mount.getByRole('button',{name:/Download (PNG|SVG|WAV|CSS|CSV)/}).first();
     const [download] = await Promise.all([page.waitForEvent('download'), save.click()]);
@@ -41,11 +39,15 @@ try {
     let bytes=0;
     for await (const chunk of stream) bytes+=chunk.length;
     assert.ok(bytes > 40);
-    if(hash==='#cuts')await mount.getByText(/2 possible cuts/).waitFor();
+    if(hash==='#cuts'){
+      const scenes=await mount.locator('.temporal-scenes button').allTextContents();
+      console.log("Scene times",scenes);
+      assert.equal(scenes.length,3);
+      assert.ok(Math.abs(parseFloat(scenes[1])-2)<.11&&Math.abs(parseFloat(scenes[2])-4)<.11);
+    }
     if(hash==='#cuts')console.log("Results", hash, (await mount.innerText()).replaceAll("\n"," ").slice(-480));
     if(hash==='#pen'){
       await page.setViewportSize({width:390,height:844});
-      console.log("PHOTOmobile="+(await page.screenshot({fullPage:true,type:"jpeg",quality:60})).toString("base64"));
       await page.setViewportSize({width:1280,height:800});
       await mount.locator('.plane summary').click();
       await mount.locator('[data-map]').click();
@@ -62,7 +64,11 @@ try {
       const [csv]=await Promise.all([page.waitForEvent('download'),mount.locator('[data-csv]').click()]);
       const buffer=await (await import("node:fs/promises")).readFile(await csv.path());
       const measured=buffer.toString().trim().split("\n").slice(1).map(line=>line.split(",").map(Number));
-      console.log("Sampled positions",measured.filter((_,i)=>i%8===0).map(row=>row.slice(0,3).map(Math.round).join(",")).join(" "));
+      // Independently inspected nib locations in the 640x360 footage.
+      const checks=[[0,155,105],[8,152,165],[32,245,110],[64,300,179],[80,366,151]];
+      const offsets=checks.map(([i,x,y])=>Math.hypot(measured[i][1]-x,measured[i][2]-y));
+      console.log("Calligraphy checkpoints (px)",offsets.join(" "));
+      assert.ok(offsets.filter(d=>d<24).length>=4);
       await mount.locator('input[type=file]').setInputFiles({name:"example.csv",mimeType:"text/csv",buffer});
       await mount.getByText(/Imported example/).waitFor();
       await mount.locator('[data-post]').waitFor();
