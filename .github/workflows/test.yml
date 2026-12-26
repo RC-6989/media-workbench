@@ -16,7 +16,7 @@ jobs:
       - run: node --test
       - run: |
           for file in dist/*.js; do node --check "$file"; done
-      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1
+      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1 @ffmpeg-installer/linux-x64@4.1.0
       - run: |
           python3 -m http.server 8040 --bind 127.0.0.1 --directory dist &
           node smoke.mjs

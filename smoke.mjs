@@ -1,3 +1,4 @@
+import {checkClip} from './check-clip.mjs';
 // Run against a local copy of dist at port 8040 using Chrome.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
@@ -49,6 +50,7 @@ try {
     let bytes=0;
     for await (const chunk of stream) bytes+=chunk.length;
     assert.ok(bytes > 40);
+    if(hash==='#pen') await checkClip(page);
     await page.getByRole('link',{name:'All tools',exact:true}).click();
   }
   await page.setViewportSize({width:390,height:844});

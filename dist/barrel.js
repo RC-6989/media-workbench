@@ -48,7 +48,19 @@ export function suggest(gray,w,h) {
       const fill=n/(diameter*length);
       if (length<minimum || diameter<3 || diameter>length*.32 || fill<.64 ||
           !Number.isFinite(fill) || length>Math.max(w,h)*.84) continue;
-      const score=length*Math.min(diameter,14)**.5*Math.min(1,fill)**2;
+      // Check BOTH sides for sustained contrast. Blank paper between
+      // consecutive ruled lines is also an elongated bright component.
+      let contrast=0,good=0;
+      for(let j=1;j<=9;j++){
+        const s=lo+length*j/10;
+        const sampleAt=t=>bilinear(gray,w,h,sx+s*u-t*v,sy+s*v+t*u);
+        const center=sampleAt(0);
+        const sign=cut>195 ? -1:1;
+        const strength=Math.min(sign*(sampleAt(.86*diameter)-center),sign*(sampleAt(-.86*diameter)-center));
+        if(strength>14){good++;contrast+=Math.min(140,strength);}
+      }
+      if(good<6)continue;
+      const score=length*Math.min(diameter,14)**.5*Math.min(1,fill)**2*contrast;
       if(score<=high)continue;
       // Reject ruled bands and frame borders, even if they have a strong
       // aspect ratio. A cap on at least one side must be inside the frame.
