@@ -1,0 +1,149 @@
+import { costs, solve } from "./seams.js";
+export function strip(root) {
+  root.innerHTML = `<div class="panel"><b>Choose one image of touching strips or 2–15 separate images.</b><p>Use upright vertical strips, cropped to the same height. For a single scan, remove gaps and use equal widths. Cross-cut scraps and mixed pages are unsupported.</p>
+<div class="row"><input aria-label="Strip images" type=file multiple accept="image/*"><button id=sample>Try sample</button></div></div>
+<div class=row><label>Strips in scan <input id=count type=number min=2 max=15 value=8></label><button id=solve class=primary>Match edges</button><button id=reset>Reset order</button></div>
+<p role=status></p><canvas></canvas><div class=row id=order></div>
+<p>Select two numbered pieces to swap them. Similar edges can produce ties, especially on blank paper.</p>
+<div class=row><button id=save class=primary>Download PNG</button><button id=csv>Export seams CSV</button></div>`;
+  const $ = (s) => root.querySelector(s),
+    canvas = $("canvas"),
+    ctx = canvas.getContext("2d"),
+    status = $("[role=status]"),
+    count = $("#count");
+  let parts = [],
+    order = [],
+    cost,
+    selected = -1,
+    original,
+    sample = true,
+    version = 0;
+  function draw() {
+    canvas.width = parts.reduce((sum, p) => sum + p.width, 0);
+    canvas.height = parts[0].height;
+    let x = 0;
+    $("#order").replaceChildren();
+    order.forEach((id, i) => {
+      const p = parts[id];
+      ctx.drawImage(p, x, 0);
+      x += p.width;
+      let b = document.createElement("button");
+      b.textContent = id + 1;
+      b.className = selected === i ? "primary" : "";
+      b.onclick = () => {
+        if (selected < 0) selected = i;
+        else {
+          [order[i], order[selected]] = [order[selected], order[i]];
+          selected = -1;
+        }
+        draw();
+      };
+      $("#order").append(b);
+    });
+    const mean =
+      order.slice(1).reduce((a, v, i) => a + cost[order[i]][v], 0) /
+      (order.length - 1);
+    status.textContent =
+      (sample ? "Sample · " : "") +
+      canvas.width +
+      " × " +
+      canvas.height +
+      " px · Mean seam difference " +
+      mean.toFixed(2) +
+      " / 255 (lower is closer)";
+  }
+  function prepare(files) {
+    let n = files.length === 1 ? Number(count.value) : files.length;
+    if (!Number.isInteger(n) || n < 2 || n > 15)
+      throw Error("Choose 2–15 strips.");
+    let h = Math.min(2400, ...files.map((f) => f.height)),
+      widths = files.map((f) => (f.width * h) / f.height);
+    let scale = Math.min(1, 6000 / widths.reduce((a, b) => a + b, 0));
+    h = Math.max(1, Math.round(h * scale));
+    parts = Array.from({ length: n }, (_, i) => {
+      let one = files.length === 1,
+        f = files[one ? 0 : i],
+        p = document.createElement("canvas");
+      let a = one ? Math.round((i * f.width) / n) : 0,
+        b = one ? Math.round(((i + 1) * f.width) / n) : f.width;
+      if (b <= a) throw Error("Image is too narrow.");
+      p.width = Math.max(1, Math.round(((b - a) * h) / f.height));
+      p.height = h;
+      let c = p.getContext("2d");
+      c.fillStyle = "white";
+      c.fillRect(0, 0, p.width, h);
+      c.drawImage(f, a, 0, b - a, f.height, 0, 0, p.width, h);
+      p.left = c.getImageData(0, 0, 1, h).data;
+      p.right = c.getImageData(p.width - 1, 0, 1, h).data;
+      return p;
+    });
+    if (sample) parts = [4, 1, 6, 3, 7, 0, 2, 5].map((i) => parts[i]);
+    cost = costs(parts);
+    original = files;
+    count.disabled = sample || files.length > 1;
+    count.value = n;
+    $("#reset").onclick();
+  }
+  $("#reset").onclick = () => {
+    selected = -1;
+    order = parts.map((_, i) => i);
+    if (parts.length) draw();
+  };
+  $("#solve").onclick = () => {
+    if (cost) {
+      selected = -1;
+      order = solve(cost);
+      draw();
+    }
+  };
+  count.onchange = () => {
+    try {
+      prepare(original);
+    } catch (e) {
+      status.textContent = e.message;
+    }
+  };
+  async function load(files) {
+    let ticket = ++version;
+    try {
+      if (files?.length > 15) throw Error("Choose up to 15 images.");
+      let imgs = files
+        ? await Promise.all(Array.from(files, (f) => createImageBitmap(f)))
+        : [document.querySelector("#peak")];
+      if (!files) await imgs[0].decode();
+      if (ticket !== version) return;
+      sample = !files;
+      if (sample) count.value = 8;
+      prepare(imgs);
+    } catch (e) {
+      status.textContent = e.message + " Previous result retained.";
+    }
+  }
+  $("input").onchange = (e) => load(e.target.files);
+  root.ondragover = (e) => e.preventDefault();
+  root.ondrop = (e) => {
+    e.preventDefault();
+    load(e.dataTransfer.files);
+  };
+  $("#sample").onclick = () => load();
+  function download(blob, name) {
+    let a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  $("#save").onclick = () => canvas.toBlob((b) => download(b, "assembled.png"));
+  $("#csv").onclick = () =>
+    download(
+      new Blob([
+        "left,right,mean_difference\n" +
+          order
+            .slice(1)
+            .map((v, i) => [order[i] + 1, v + 1, cost[order[i]][v]].join(","))
+            .join("\n"),
+      ]),
+      "seams.csv",
+    );
+  load();
+}
