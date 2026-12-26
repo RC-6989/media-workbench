@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800">
+<defs><pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="14" cy="14" r="1.9" fill="#b9bfea"/></pattern></defs>
+<rect width="1280" height="800" fill="#eeeefe"/><rect width="1280" height="800" fill="url(#dots)"/>
+<rect width="1280" height="114" fill="white"/><path transform="translate(55 21) scale(2)" fill="#315bf6" d="M1 29 12 5h7L8 29zM11 29 22 5h7L18 29zM21 29 30 9l4 8-6 12z"/>
+<g font-family="Arial, sans-serif" fill="#161c2e"><text x="150" y="75" font-size="48" font-weight="700">Media Workbench</text><text x="1208" y="73" text-anchor="end" font-size="36">Pen motion tracer</text>
+<g transform="translate(153 134) scale(1.52)"><path d="M50 222 C120 188 241 44 169 64 C136 77 107 212 92 263 C129 171 189 133 165 212 C134 298 210 248 248 199 C285 144 201 165 202 222 C204 347 410 39 338 62 C302 71 279 182 276 226 C275 352 493 36 415 60 C388 68 358 174 354 220 C350 307 436 236 475 174 C419 167 389 271 439 266 C491 263 514 171 473 175 C444 181 499 242 584 173" fill="none" stroke="#3654ec" stroke-width="7" stroke-linecap="round"/><circle cx="584" cy="173" r="18" fill="none" stroke="#315bf6" stroke-width="2"/><circle cx="584" cy="173" r="9" fill="#ed4165"/>
+<g transform="translate(584,173) rotate(34)"><path fill="#303956" d="M0 0L-14 -36V-192H14V-36Z"/><path d="M-14 -36V-52H14V-36Z" fill="#fb305c"/></g></g>
+<rect x="72" y="692" width="1136" height="9" rx="5" fill="#3654ec"/><circle cx="1201" cy="697" r="16" fill="#3654ec"/>
+<text x="72" y="757" font-size="29">0.00 s</text><text x="1208" y="757" font-size="29" text-anchor="end">3.00 s</text></g></svg>

@@ -6,6 +6,8 @@ Media Workbench is a set of 17 browser tools for documents, images, video and au
 
 [Try pen tracing](https://www.rohitchavali.com/media-workbench#pen) · [Remove moving objects](https://www.rohitchavali.com/media-workbench#clean) · [Detect cuts](https://www.rohitchavali.com/media-workbench#cuts)
 
+![Pen motion sample illustration](preview.svg)
+
 ## What you can do
 
 | Input | Tools | Results |
@@ -46,6 +48,8 @@ Open [localhost:8000](http://localhost:8000). No package installation or build i
 node --test
 node research.mjs
 ```
+
+GitHub Actions also runs `smoke.mjs` in Chrome, checks all 17 sample workflows for nonempty downloads and verifies the mobile catalog width.
 
 Tests compare the ordering solver against exhaustive search through eight strips and check projection, image differences, palette extraction, ZIP structure, tracking, audio segmentation and WAV encoding.
 

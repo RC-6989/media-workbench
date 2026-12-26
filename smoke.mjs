@@ -1,0 +1,48 @@
+// Run against a local copy of dist at port 8040 using Chrome.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+const browser = await chromium.launch({ channel: 'chrome' });
+try {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(12000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('http://127.0.0.1:8040/');
+  const links = await page.locator('.card a').evaluateAll(a => a.map(el => el.hash));
+  assert.equal(links.length, 17);
+  for (const hash of links) {
+    console.log('Checking', hash);
+    await page.locator('.card a[href="'+hash+'"]').click();
+    const mount = page.locator('#mount');
+    if (hash === '#strip') {
+      await mount.getByText(/Mean seam/).waitFor();
+      await mount.locator('#solve').click();
+    } else {
+      await mount.locator('[data-example], [data-demo]').click();
+      if (['#clean','#finish','#cuts','#light','#motion','#pen','#frames','#audio','#trim','#track'].includes(hash))
+        await mount.locator('[data-run]').click();
+      if (hash === '#scan') await mount.getByText('Preview scan').click();
+      if (hash === '#resize') await mount.getByText('Convert images').click();
+      if (hash === '#redact') {
+        const rect = await mount.locator('canvas').boundingBox();
+        await page.mouse.move(rect.x+40,rect.y+40);
+        await page.mouse.down();
+        await page.mouse.move(rect.x+140,rect.y+85);
+        await page.mouse.up();
+      }
+    }
+    const save = hash === '#resize' ? mount.locator('a[download]').first() :
+      mount.getByRole('button',{name:/Download (PNG|SVG|WAV|CSS)/}).first();
+    const [download] = await Promise.all([page.waitForEvent('download'), save.click()]);
+    assert.equal(await download.failure(),null);
+    const stream = await download.createReadStream();
+    let bytes=0;
+    for await (const chunk of stream) bytes+=chunk.length;
+    assert.ok(bytes > 40);
+    await page.getByRole('link',{name:'All tools',exact:true}).click();
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('.card').first().waitFor();
+  assert.ok(await page.evaluate(()=>document.body.scrollWidth <= innerWidth));
+  assert.deepEqual(errors,[]);
+} finally { await browser.close(); }
