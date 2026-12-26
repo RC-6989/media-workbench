@@ -52,3 +52,23 @@ test("Motion ignores alpha and changes below the threshold", () => {
   accumulate(before, after, counts, 10);
   assert.deepEqual(Array.from(counts), [0, 2]);
 });
+
+import { bridge, exposureDelta } from "./dist/media.js";
+test("exposure compensation ignores a uniform flash and preserves motion", () => {
+  const a = new Uint8Array([10,10,10,255,10,10,10,255,10,10,10,255]);
+  const b = new Uint8Array([60,60,60,255,60,60,60,255,160,160,160,255]);
+  const result = new Uint16Array(3);
+  assert.equal(exposureDelta(b,a),50);
+  accumulate(b,a,result,20,true);
+  assert.deepEqual([...result],[0,0,1]);
+});
+test("bridging only merges short interior pauses", () => {
+  const r = [true,false,true,false].map((active,i)=>({start:i/10,end:(i+1)/10,active}));
+  assert.deepEqual(bridge(r,.1), [{start:0,end:.3,active:true},r[3]]);
+});
+test("fades reach zero at both ends of exported audio", () => {
+  const view = new DataView(waveFile([new Float32Array(10).fill(1)],1000,0,10,false,2));
+  assert.equal(view.getInt16(44,true),0);
+  assert.equal(view.getInt16(50,true),32767);
+  assert.equal(view.getInt16(62,true),0);
+});

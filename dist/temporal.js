@@ -67,7 +67,7 @@ const modes = {
     action: "Rebuild background",
     count: 11,
     max: 21,
-    size: 1080,
+    size: 1440,
   },
   light: {
     guide:
@@ -75,7 +75,7 @@ const modes = {
     action: "Blend light",
     count: 90,
     max: 360,
-    size: 1440,
+    size: 1920,
   },
   finish: {
     guide:
@@ -83,7 +83,7 @@ const modes = {
     action: "Build photo finish",
     count: 160,
     max: 600,
-    size: 900,
+    size: 1080,
   },
   cuts: {
     guide:
@@ -91,7 +91,7 @@ const modes = {
     action: "Find cuts",
     count: 60,
     max: 600,
-    size: 320,
+    size: 480,
   },
 };
 
@@ -381,7 +381,7 @@ export function temporal(id, root) {
     );
     if (csv)
       add("Download CSV", () =>
-        download(new Blob([csv], { type: "text/csv" }), "cuts.csv"),
+        download(new Blob([csv], { type: "text/csv" }), id + ".csv"),
       );
     result.replaceChildren(c, buttons);
   }
@@ -450,12 +450,11 @@ export function temporal(id, root) {
     const interval = ((b - a) / n).toFixed(4);
     if (cuts) {
       progress.textContent =
-        changes +
-        " possible cuts at " +
+        "Possible cuts: " + changes + " · " +
         interval +
-        " s spacing. Showing the opening frame and " +
+        " s spacing. Additional previews: " +
         (shots.length - 1) +
-        " matches. The CSV includes every sample.";
+        ". The CSV includes every sample.";
       show(contactSheet(shots, w, h), rows.join("\n"));
       return;
     }
@@ -503,7 +502,8 @@ export function temporal(id, root) {
         }
       };
     }
-    show(out);
+    show(out, finish ? ["first_column,last_column,time_s", ...Array.from({length:n},(_,i) =>
+      [i*repeat,(i+1)*repeat-1,(a+i*(b-a)/n).toFixed(6)].join(","))].join("\n") : null);
   }
 
   run.onclick = async () => {

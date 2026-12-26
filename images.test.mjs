@@ -114,3 +114,16 @@ test("Batch export writes ZIP records with correct checksum and offsets", async 
   assert.equal(data.getUint32(dir, true), 0x02014b50);
   assert.equal(data.getUint32(dir + 46 + 5 + 42, true), 30 + 5 + 9);
 });
+
+import {correctPaper, smoothImage} from "./dist/images.js";
+test("paper correction preserves dark strokes and smoothing reduces isolated noise",()=>{
+  const data=new Uint8ClampedArray(36).fill(150);
+  data.fill(0,16,19);
+  const image={data,width:3,height:3};
+  correctPaper(image);
+  assert.equal(data[16],0);
+  assert.equal(data[0],255);
+  smoothImage(image);
+  assert.equal(data[16],128);
+  assert.equal(data[19],150);
+});

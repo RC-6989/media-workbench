@@ -25,7 +25,8 @@ export function activity(
   return runs;
 }
 
-export function waveFile(channels, rate, start, end, normalize) {
+export function waveFile(channels, rate, start, end, normalize, fadeMs = 0) {
+  const fade = Math.min(Math.floor((end-start-1)/2), Math.round(rate*fadeMs/1000));
   const n = channels.length;
   const length = 2 * n * (end - start);
   const out = new DataView(new ArrayBuffer(44 + length));
@@ -55,7 +56,7 @@ export function waveFile(channels, rate, start, end, normalize) {
     for (const channel of channels) {
       out.setInt16(
         offset,
-        Math.round(clamp(channel[i] * gain, -1, 1) * 32767),
+        Math.round(clamp(channel[i] * gain * (fade ? Math.min(1, (i-start)/fade, (end-i-1)/fade) : 1), -1, 1) * 32767),
         true,
       );
       offset += 2;
@@ -81,12 +82,13 @@ export function centroid(pixels, width, rgb, tolerance) {
   return count ? { x: x / count, y: y / count, count } : null;
 }
 
-export function accumulate(pixels, previous, scores, threshold) {
+export function accumulate(pixels, previous, scores, threshold, compensate = false) {
+  const offset = compensate ? exposureDelta(pixels, previous) : 0;
   for (let i = 0; i < pixels.length; i += 4) {
     const difference =
-      Math.abs(pixels[i] - previous[i]) +
-      Math.abs(pixels[i + 1] - previous[i + 1]) +
-      Math.abs(pixels[i + 2] - previous[i + 2]);
+      Math.abs(pixels[i] - previous[i] - offset) +
+      Math.abs(pixels[i + 1] - previous[i + 1] - offset) +
+      Math.abs(pixels[i + 2] - previous[i + 2] - offset);
     if (difference > 3 * threshold) scores[i / 4]++;
   }
 }
@@ -211,13 +213,13 @@ export function media(id, root) {
       ${
         audio
           ? id === "audio"
-            ? '<label>Activity threshold <input data-level type="range" min="-80" max="-5" value="-35"> <output></output></label>'
-            : '<label><input type="checkbox" data-normal> Normalize peak to 95%</label>'
-          : `<label>Samples <input data-count type="number" min="2" max="${frames ? 36 : 300}" value="${frames ? 9 : 60}" style="width:85px"></label>
+            ? '<label>Bridge pauses <select data-bridge><option value="0">Off</option><option value="0.1">100 ms</option><option value="0.3">300 ms</option></select></label><label>Activity threshold <input data-level type="range" min="-80" max="-5" value="-35"> <output></output></label>'
+            : '<label><input type="checkbox" data-normal> Normalize peak to 95%</label><label><input type=checkbox checked data-fade> Fade edges by 5 ms to reduce clicks</label>'
+          : `${id === "motion" ? '<label><input type="checkbox" checked data-exposure> Compensate for exposure shifts</label>' : ""}${track ? '<label>Minimum matched pixels <input type=number data-min min=1 max=100000 value=5></label>' : ""}<label>Samples <input data-count type="number" min="2" max="${frames ? 36 : 300}" value="${frames ? 9 : 60}" style="width:85px"></label>
         ${track ? '<label>Marker <input type="color" data-color value="#ff683d"></label>' : ""}
         ${
           frames
-            ? "<button data-still>Save current frame</button>"
+            ? "<button data-still>Save current frame</button><label>Sheet detail <select data-detail><option value=460>Standard</option><option value=720>High</option></select></label>"
             : `<label>${track ? "Color tolerance" : "Change threshold"} <input data-level type="range" min="1" max="${track ? 200 : 120}" value="${track ? 55 : 24}"> <output></output></label>`
         }`
       }
@@ -267,7 +269,7 @@ export function media(id, root) {
     if (level) $("output").textContent = level.value + (audio ? " dBFS" : "");
   }
   section.oninput = (event) => {
-    if (event.target.matches("input")) invalidate();
+    if (event.target.matches("input,select")) invalidate();
   };
   stop.onclick = cancel;
   $("[data-pick]").onclick = () => $("input").click();
@@ -486,6 +488,7 @@ export function media(id, root) {
         from,
         until,
         $("[data-normal]").checked,
+        $("[data-fade]").checked ? 5 : 0,
       );
       const clip = new Blob([data], { type: "audio/wav" });
       previewUrl = URL.createObjectURL(clip);
@@ -503,7 +506,7 @@ export function media(id, root) {
       return;
     }
 
-    runs = activity(channels, rate, +level.value, from, until);
+    runs = bridge(activity(channels, rate, +level.value, from, until), +$("[data-bridge]").value);
     const total = runs.reduce(
       (s, r) => s + (r.active ? r.end - r.start : 0),
       0,
@@ -568,7 +571,7 @@ export function media(id, root) {
     const limit = frames ? 36 : 300;
     if (!Number.isInteger(n) || n < 2 || n > limit)
       throw new Error("Choose between 2 and " + limit + " whole samples.");
-    const scale = Math.min(1, (frames ? 460 : 900) / Math.max(width, height));
+    const scale = Math.min(1, (frames ? +$("[data-detail]").value : 1080) / Math.max(width, height));
     const w = Math.max(1, Math.round(width * scale)),
       h = Math.max(1, Math.round(height * scale));
     const c = canvas(w, h),
@@ -609,9 +612,10 @@ export function media(id, root) {
         if (!i) output.drawImage(c, 0, 0);
         const pixels = ctx.getImageData(0, 0, w, h).data;
         if (track) {
-          points.push({ t, point: centroid(pixels, w, marker, +level.value) });
+          const point = centroid(pixels, w, marker, +level.value);
+          points.push({t, point: point?.count >= Math.max(1,+$("[data-min]").value) ? point : null});
         } else {
-          if (previous) accumulate(pixels, previous, scores, +level.value);
+          if (previous) accumulate(pixels, previous, scores, +level.value, $("[data-exposure]").checked);
           previous = pixels;
         }
       }
@@ -726,3 +730,29 @@ export function media(id, root) {
 }
 
 export { canvas, seek, download };
+
+export function bridge(runs, gap) {
+  const out = [];
+  for (let i = 0; i < runs.length; i++) {
+    const r = runs[i];
+    if (!r.active && out.at(-1)?.active && runs[i+1]?.active && r.end-r.start <= gap + 1e-9) {
+      out.at(-1).end = runs[++i].end;
+    } else out.push({...r});
+  }
+  return out;
+}
+
+// Use a sample of pixels to estimate the frame-wide brightness offset.
+export function exposureDelta(p, q) {
+  const bins = new Uint32Array(511);
+  let total = 0;
+  const stride = 4 * Math.max(1, Math.floor(p.length / 16384));
+  for (let i = 0; i < p.length; i += stride) {
+    const offset = Math.round((p[i]+p[i+1]+p[i+2]-q[i]-q[i+1]-q[i+2])/3);
+    bins[offset + 255]++;
+    total++;
+  }
+  let count = 0;
+  for (let i = 0; i < bins.length; i++) if ((count += bins[i]) >= total/2) return i-255;
+  return 0;
+}

@@ -107,7 +107,7 @@ export function rectify(src, dest, points, mode, threshold) {
 // Deterministic farthest-point seeds, followed by up to 12 Lloyd iterations.
 export function palette(p, n) {
   const samples = [];
-  for (let i = 0; i < p.length; i += 4 * Math.ceil(p.length / 80000))
+  for (let i = 0; i < p.length; i += 4 * Math.ceil(p.length / 240000))
     if (p[i + 3] > 127) samples.push([p[i], p[i + 1], p[i + 2]]);
   if (!samples.length) throw Error("No opaque pixels found.");
   const distance = (a, b) =>
@@ -372,6 +372,7 @@ export function images(id, root) {
     status.textContent = "";
     const p = pixels(original);
     if (id === "ink") {
+      if (adjust.value === "Correct shadows") correctPaper(p);
       const color = tint.value;
       isolate(
         p.data,
@@ -384,9 +385,14 @@ export function images(id, root) {
             : [23, 61, 149],
       );
     } else {
+      const second = pixels(other);
+      if (softFilter.value === "Smooth noise") {
+        smoothImage(p);
+        smoothImage(second);
+      }
       const count = compare(
         p.data,
-        pixels(other).data,
+        second.data,
         +level.value,
         context.value === "Faded image",
       );
@@ -421,7 +427,8 @@ export function images(id, root) {
     draw();
     if (id === "redact") {
       ctx.fillStyle = "#000";
-      for (const box of boxes) ctx.fillRect(...box);
+      const pad = +padding.value;
+      for (const [x,y,w,h] of boxes) ctx.fillRect(Math.floor(x)-pad, Math.floor(y)-pad, Math.ceil(w)+2*pad+1, Math.ceil(h)+2*pad+1);
       undo.disabled = !boxes.length;
       save.disabled = !boxes.length;
       return;
@@ -459,7 +466,8 @@ export function images(id, root) {
         "Select a smaller rectangular page with four distinct corners.",
       );
     const p = ctx.createImageData(w, h);
-    rectify(pixels(original), p, points, mode.value, +level.value);
+    rectify(pixels(original), p, points, mode.value === "Correct shadows" ? "Color" : mode.value, +level.value);
+    if (mode.value === "Correct shadows") correctPaper(p);
     view.width = w;
     view.height = h;
     ctx.putImageData(p, 0, 0);
@@ -580,14 +588,16 @@ export function images(id, root) {
       if (key === generation) run.disabled = false;
     }
   }
-  let level, soft, tint, context, mode, quality, edit, run, undo, save;
+  let adjust, padding, softFilter, level, soft, tint, context, mode, quality, edit, run, undo, save;
   if (id === "ink") {
+    adjust = field("Paper", ["Original", "Correct shadows"], "Original", render);
     level = field("Cutoff", [1, 255], 180, render);
     soft = field("Softness", [1, 150], 42, render);
     tint = field("Ink", ["Original", "Black", "Blue"], "Original", render);
     view.style.background =
       "repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/20px 20px";
   } else if (pair) {
+    softFilter = field("Comparison", ["Exact pixels", "Smooth noise"], "Exact pixels", render);
     level = field("Threshold", [0, 255], 20, render);
     context = field(
       "Background",
@@ -599,7 +609,7 @@ export function images(id, root) {
     button(controls, "Second", () => draw(other));
     button(controls, "Difference", render);
   } else if (id === "palette") {
-    level = field("Colors", [2, 12], 6, swatches);
+    level = field("Colors", [2, 20], 6, swatches);
     button(
       actions,
       "Download CSS",
@@ -625,14 +635,14 @@ export function images(id, root) {
       quality.disabled = mode.value === "PNG";
       resetBatch();
     });
-    quality = field("Quality (%)", [5, 100], 85, resetBatch);
+    quality = field("Quality (%)", [5, 100], 92, resetBatch);
     run = button(controls, "Convert images", convert, true);
     view.hidden = true;
     view.style.display = "none";
   } else if (id === "scan") {
     mode = field(
       "Output",
-      ["Color", "Grayscale", "Black and white"],
+      ["Color", "Correct shadows", "Grayscale", "Black and white"],
       "Color",
       () => {
         level.disabled = mode.value !== "Black and white";
@@ -646,6 +656,7 @@ export function images(id, root) {
     button(controls, "Preview scan", scan, true);
     edit = button(controls, "Edit corners", editScan);
   } else if (id === "redact") {
+    padding = field("Safety margin (px)", [0, 50], 4, paint);
     undo = button(controls, "Undo box", () => {
       boxes.pop();
       paint();
@@ -851,4 +862,34 @@ export async function zip(entries) {
   end.setUint32(12, directoryBytes, true);
   end.setUint32(16, offset, true);
   return new Blob([...files, ...directory, end], { type: "application/zip" });
+}
+
+// Estimate slowly changing illumination with a summed-area luminance table.
+export function correctPaper({data, width:w, height:h}) {
+  const step = w+1;
+  const sum = new Float64Array(step*(h+1));
+  const radius = Math.max(8, Math.round(Math.min(w,h)/24));
+  for (let y=0;y<h;y++) {
+    let row=0;
+    for (let x=0;x<w;x++) {
+      row += gray(data,4*(y*w+x));
+      sum[(y+1)*step+x+1] = sum[y*step+x+1]+row;
+    }
+  }
+  for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
+    const l=Math.max(0,x-radius), r=Math.min(w,x+radius+1);
+    const t=Math.max(0,y-radius), b=Math.min(h,y+radius+1);
+    const bg=(sum[b*step+r]-sum[t*step+r]-sum[b*step+l]+sum[t*step+l])/((r-l)*(b-t));
+    const gain=252/Math.max(80,bg);
+    for(let k=0;k<3;k++) data[4*(y*w+x)+k]*=gain;
+  }
+}
+export function smoothImage({data,width:w,height:h}) {
+  const original=data.slice();
+  for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++) {
+    for(let k=0;k<3;k++) {
+      const i=(y*w+x)*4+k;
+      data[i]=(4*original[i]+original[i-4]+original[i+4]+original[i-4*w]+original[i+4*w])/8;
+    }
+  }
 }
