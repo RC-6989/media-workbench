@@ -14,98 +14,113 @@ const icon = (k) =>
   `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[k]}"/></svg>`;
 const tools = [
   [
-    "strip",
-    "Document reassembly",
-    "Rebuild a shredded page by matching the edges of vertical strips.",
-    "Documents",
-  ],
-  [
-    "motion",
-    "Motion trails",
-    "Combine movement across video frames into a single image.",
-    "Video",
-  ],
-  [
     "pen",
     "Pen motion tracer",
     "Trace the motion of a visible pen barrel, even when the tip is hidden.",
-    "Video",
+    "Video"
+  ],
+  [
+    "strip",
+    "Document reassembly",
+    "Rebuild a shredded page by matching the edges of vertical strips.",
+    "Documents"
+  ],
+  [
+    "hum",
+    "Grid hum analyzer",
+    "Measure tiny shifts in electrical hum and compare them with a reference recording.",
+    "Audio"
   ],
   [
     "clean",
     "Crowd removal",
     "Remove passing objects by combining frames from a fixed camera.",
-    "Video",
+    "Video"
   ],
   [
-    "light",
-    "Light painting",
-    "Blend the brightest parts of a clip into a long exposure.",
-    "Video",
+    "motion",
+    "Motion trails",
+    "Combine movement across video frames into a single image.",
+    "Video"
+  ],
+  [
+    "room",
+    "Room acoustics",
+    "Estimate reverberation from a clap and compare two spaces.",
+    "Audio"
   ],
   [
     "cuts",
     "Scene detector",
     "Find cuts in a video and export a timestamped storyboard.",
-    "Video",
+    "Video"
   ],
-  [
-    "finish",
-    "Photo finish",
-    "See when objects cross a line by mapping time across an image.",
-    "Video",
-  ],
-  [
-    "ink",
-    "Ink extractor",
-    "Separate handwriting or a signature from its background.",
-    "Documents",
-  ],
-  [
-    "diff",
-    "Image comparison",
-    "Highlight what changed between two versions of an image.",
-    "Images",
-  ],
-  ["hum","Grid hum analyzer","Measure tiny shifts in electrical hum and compare them with a reference recording.","Audio"],
-  ["room","Room acoustics","Estimate reverberation from a clap and compare two spaces.","Audio"],
   [
     "scan",
     "Document scanner",
     "Straighten a photographed page and clean up the contrast.",
-    "Documents",
+    "Documents"
+  ],
+  [
+    "stereo",
+    "Stereo delay",
+    "See which channel leads and spot shifts in timing or polarity.",
+    "Audio"
   ],
   [
     "track",
     "Color tracker",
     "Trace a colored object through a video and export its coordinates.",
-    "Video",
+    "Video"
   ],
   [
-    "redact",
-    "Image redaction",
-    "Permanently cover sensitive details in a copy of your image.",
-    "Images",
+    "light",
+    "Light painting",
+    "Blend the brightest parts of a clip into a long exposure.",
+    "Video"
+  ],
+  [
+    "finish",
+    "Photo finish",
+    "See when objects cross a line by mapping time across an image.",
+    "Video"
+  ],
+  [
+    "ink",
+    "Ink extractor",
+    "Separate handwriting or a signature from its background.",
+    "Documents"
+  ],
+  [
+    "diff",
+    "Image comparison",
+    "Highlight what changed between two versions of an image.",
+    "Images"
   ],
   [
     "frames",
     "Frame extractor",
     "Save individual video frames or create a contact sheet.",
-    "Video",
+    "Video"
   ],
   [
     "palette",
     "Palette picker",
     "Sample pixels and extract the dominant colors in a photo.",
-    "Images",
+    "Images"
   ],
-  ["stereo","Stereo delay","See which channel leads and spot shifts in timing or polarity.","Audio"],
+  [
+    "redact",
+    "Image redaction",
+    "Permanently cover sensitive details in a copy of your image.",
+    "Images"
+  ],
   [
     "resize",
     "Batch converter",
     "Resize, compress and convert multiple images in one pass.",
-    "Images",
-  ],
+    "Images"
+  ]
 ];
 const $ = (s) => document.querySelector(s),
   main = $("main");
