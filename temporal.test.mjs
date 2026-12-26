@@ -52,3 +52,38 @@ test("Photo finish preserves rows and repeats columns from both image boundaries
     [...blue, ...blue, ...red, ...red, ...red, ...red, ...green, ...green],
   );
 });
+
+import { observedMedian, peakLight, isFlash, sampleTime, spatialHistogram } from "./dist/temporal.js";
+
+test("Observed median never invents a color absent from the stack", () => {
+  const out = new Uint8Array(4);
+  median([red, blue, green], out);
+  assert.deepEqual([...out], [0, 0, 0, 255]);
+  observedMedian([red, blue, green], out);
+  assert.ok([red, blue, green].some(pixel => pixel.every((v, i) => v === out[i])));
+});
+
+test("Brightest pixel blending rejects dim noise and preserves the winning hue", () => {
+  const out = new Uint8Array([0, 0, 20, 255]);
+  peakLight(out, [150, 150, 150, 255], 200);
+  assert.deepEqual([...out], [0, 0, 20, 255]);
+  peakLight(out, red, 200);
+  peakLight(out, blue, 200);
+  assert.deepEqual([...out], red);
+  peakLight(out, green, 200);
+  assert.deepEqual([...out], green);
+});
+
+test("Spatial histogram notices layout changes in shots with matching palettes", () => {
+  const a = spatialHistogram([...red, ...blue], 2);
+  const b = spatialHistogram([...blue, ...red], 2);
+  assert.equal(distance(a,b), 1);
+  assert.equal(isFlash(a,b,a,.5), true);
+  assert.equal(isFlash(a,b,b,.5), false);
+});
+
+test("Photo finish times snap to sample starts and stay in the selected range", () => {
+  assert.equal(sampleTime(2,6,8,-.01), 2);
+  assert.equal(sampleTime(2,6,8,.6), 4);
+  assert.equal(sampleTime(2,6,8,1), 5.5);
+});
