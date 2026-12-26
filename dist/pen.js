@@ -1,3 +1,4 @@
+import { sampleButton } from "./samples.js";
 import {luminance, suggest, tip, followBarrel} from "./barrel.js";
 // One flood-fill queue per run. Measuring separate components avoids drawing
 // an imaginary point between two different objects of the same color.
@@ -164,55 +165,12 @@ function waitForFrame(video, t, signal) {
   });
 }
 
-const samples = {
-  hello:
-    "M50 222 C120 188 241 44 169 64 C136 77 107 212 92 263 C129 171 189 133 165 212 C134 298 210 248 248 199 C285 144 201 165 202 222 C204 347 410 39 338 62 C302 71 279 182 276 226 C275 352 493 36 415 60 C388 68 358 174 354 220 C350 307 436 236 475 174 C419 167 389 271 439 266 C491 263 514 171 473 175 C444 181 499 242 584 173",
-  wave: "M50 180 Q105 32 160 180 T270 180 T380 180 T490 180 T600 180",
-  spiral:
-    "M320 180 C320 157 359 159 359 190 C358 245 270 241 267 179 C263 94 403 85 406 185 C410 321 190 333 185 177 C182 -21 477 -20 482 183",
-};
-// No trace or marker is drawn on the page. The grip occludes the writing
-// end. Only the rendered pixels are passed to the tracker.
-function makeSample(shape) {
-  const path = document.createElementNS("http://www.w3.org/2000/svg","path");
-  path.setAttribute("d",samples[shape]);
-  const length=path.getTotalLength();
-  return (ctx,t)=>{
-    ctx.fillStyle="#faf9f5";
-    ctx.fillRect(0,0,640,360);
-    ctx.fillStyle="#dfe4eb";
-    for(let y=19;y<360;y+=22) ctx.fillRect(0,y,640,1);
-    const at=path.getPointAtLength(length*t/3);
-    ctx.save();
-    ctx.translate(96+at.x*.67,151+at.y*.5);
-    ctx.rotate(.54+.102*Math.sin(4*t));
-    ctx.shadowColor="#32251d34";
-    ctx.shadowBlur=5;
-    ctx.shadowOffsetX=3;
-    ctx.shadowOffsetY=3;
-    const body=ctx.createLinearGradient(-8,0,8,0);
-    body.addColorStop(0,"#242527");
-    body.addColorStop(.28,"#62666a");
-    body.addColorStop(.65,"#36383c");
-    body.addColorStop(1,"#17181a");
-    ctx.fillStyle=body;
-    ctx.beginPath();ctx.roundRect(-8,-160,16,160,5);ctx.fill();
-    ctx.fillStyle="#d9b398";
-    ctx.beginPath();ctx.roundRect(-25,-50,240,115,40);ctx.fill();
-    ctx.fillStyle="#e2bea0";
-    ctx.beginPath();ctx.roundRect(-20,-52,96,38,19);ctx.fill();
-    ctx.fillStyle="#efcdb4";
-    ctx.beginPath();ctx.roundRect(-19,-17,118,39,19);ctx.fill();
-    ctx.restore();
-  };
-}
-
 export function pen(id, root) {
   root.innerHTML = `<section class="pen-studio">
     <div class="panel pen-import">
       <input type=file accept="video/*" hidden>
       <div class="row"><button class="primary" data-open>Choose video</button>
-      <button data-demo>Try sample</button><label class="shape">Example <select data-shape><option value=hello>Cursive hello</option><option value=spiral>Spiral</option><option value=wave>Wave</option></select></label></div>
+      <button data-demo>Try sample</button></div>
       <p data-file>Drop a recording here. A steady side view of the pen works best. The page can be out of sight.</p>
     </div>
     <p role=status></p>
@@ -291,7 +249,6 @@ export function pen(id, root) {
     ctx = trace.getContext("2d");
   let video,
     url,
-    sample,
     duration,
     timer,
     running,
@@ -440,8 +397,7 @@ export function pen(id, root) {
   function show(t) {
     if(pending && Math.abs(t-pending.time)>.001)pending=null;
     cursorAt(t);
-    if (sample) sample(preview, t);
-    else preview.drawImage(video, 0, 0, source.width, source.height);
+    preview.drawImage(video, 0, 0, source.width, source.height);
     frameTime=t;
     raw=read();
     if(!running)redraw();
@@ -449,8 +405,7 @@ export function pen(id, root) {
     $("time").value = t;
   }
   function move(t) {
-    if (sample) show(t);
-    else video.currentTime = Math.min(t, Math.max(0, duration - 0.001));
+    video.currentTime = Math.min(t, Math.max(0, duration - 0.001));
   }
   function busy(state) {
     for (const key of [
@@ -493,28 +448,13 @@ export function pen(id, root) {
     status.textContent = "";
     $("quality").textContent = "Waiting for a trace.";
   }
-  function open(input) {
+  function open(input, example=false) {
     dispose();
     raw=null;seed=null;pending=null;
     clear();
     busy(false);
     $("controls").hidden = true;
-    $("file").textContent = input
-      ? input.name
-      : "Synthetic pen movement · " + $("shape").value;
-    if (!input) {
-      sample = makeSample($("shape").value);
-      $("offset").value=58; $("distance").textContent="58%";
-      $("color").value = "#fb305c";
-      $("area").value = 5;
-      $("fps").value = 60;
-      $("tol").value = 64;
-      $("limit").textContent = "64";
-      setup(640, 360, 3);
-      run();
-      return;
-    }
-    sample = null;
+    $("file").textContent = input.name;
     $("offset").value=60;$("distance").textContent="60%";
     $("fps").value = 30;
     status.textContent = "Opening video…";
@@ -528,6 +468,13 @@ export function pen(id, root) {
         if(player.duration>.05) await waitForFrame(player,.001,new AbortController().signal);
         if(video!==player)return;
         setup(video.videoWidth, video.videoHeight, video.duration);
+        if (example) {
+          // The sample uses a manually selected pair, just like two taps.
+          setSeed({x:194,y:217},{x:155,y:105},51);
+          $("offset").value=0;
+          $("distance").textContent="0%";
+          run();
+        }
       } catch (e) {
         if(player===video)notify(e);
       }
@@ -547,8 +494,7 @@ export function pen(id, root) {
     if (file.files.length) open(file.files[0]);
     file.value = "";
   };
-  $("demo").onclick = () => open(null);
-  $("shape").onchange = () => open(null);
+  sampleButton(root,id,([clip])=>open(clip,true));
   root.ondragover = (e) => e.preventDefault();
   root.ondrop = (e) => {
     e.preventDefault();
@@ -569,7 +515,6 @@ export function pen(id, root) {
       (replay.length && here >= records.at(-1).t - 0.001)
         ? +$("start").value
         : here;
-    const clock = performance.now();
     $("play").textContent = "Pause";
     if (video) {
       video.currentTime = start;
@@ -583,9 +528,7 @@ export function pen(id, root) {
     }
     function tick() {
       if (!ready || running || $("play").textContent !== "Pause") return;
-      const t = sample
-        ? Math.min(duration, start + (performance.now() - clock) / 1000)
-        : video.currentTime;
+      const t = video.currentTime;
       show(t);
       if (t >= duration || video?.ended) pause();
       else timer = requestAnimationFrame(tick);

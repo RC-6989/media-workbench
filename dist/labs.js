@@ -1,4 +1,5 @@
-import {download, waveFile} from './media.js';
+import { sampleButton } from "./samples.js";
+import {download} from './media.js';
 
 const modes={
   hum:{
@@ -21,24 +22,6 @@ const modes={
     note:'Every quarter second the analyzer compares changes in both channels. A positive delay means the right side arrives later. Repeated tones, echoes or unrelated tracks can give ambiguous peaks, which are skipped. Delay alone cannot determine a 3D location.'
   }
 };
-function example(id){
-  const rate=16000, n=rate*({hum:38,room:3,stereo:8}[id]);
-  let state=2026;
-  const noise=()=>((state=state*16807%2147483647)/1073741824-1);
-  let phase=0;
-  const a=Float32Array.from({length:n},(_,i)=>{
-    const t=i/rate;
-    if(id==='room')return .00007*noise()+(t<.25?0:.84*noise()*10**(-3*(t-.25)/.8));
-    if(id==='hum'){
-      phase+=2*Math.PI*(120+.06*Math.sin(t*.53)+.035*Math.cos(t*1.2))/rate;
-      return .05*Math.sin(phase)+.016*noise();
-    }
-    return noise()*.13*(.56+.44*Math.cos(6*t));
-  });
-  const channels=[a];
-  if(id==='stereo')channels.push(a.map((_,i)=>.8*(a[i-Math.round(12+6*Math.sin(i/rate*1.1))]||0)+.003*noise()));
-  return {channels,rate};
-}
 function chart(canvas,rows,units,other){
   const c=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
   const traces=[rows,...(other?[other]:[])];
@@ -142,15 +125,14 @@ export function labs(id,root){
   async function load(file){
     dispose();const ticket=version;
     $('report').hidden=$('player').hidden=true;
-    $('name').textContent=file?.name||'Synthetic example · generated on this device';
+    $('name').textContent=file.name;
     $('status').textContent='Reading audio…';
     try{
-      const result=file?await decode(file):example(id);
+      const result=await decode(file);
       if(ticket!==version)return;
       current=result;
       const {channels,rate}=result;
-      const blob=file||new Blob([waveFile(channels,rate,0,channels[0].length,false)],{type:'audio/wav'});
-      audio.src=url=URL.createObjectURL(blob);
+      audio.src=url=URL.createObjectURL(file);
       $('player').hidden=false;
       if($('mode'))$('mode').selectedIndex=0;
       measure(current,display);
@@ -160,7 +142,7 @@ export function labs(id,root){
   $('file').onchange=e=>{const f=e.target.files[0];if(f)load(f);e.target.value='';};
   root.ondragover=e=>e.preventDefault();
   root.ondrop=e=>{e.preventDefault();if(e.dataTransfer.files[0])load(e.dataTransfer.files[0]);};
-  $('example').onclick=()=>load();
+  sampleButton(root, id, ([file]) => load(file));
   if($('mode'))$('mode').onchange=()=>{version++;$('report').hidden=true;measure(current,display);};
   $('csv').onclick=()=>download(new Blob([m.csv+'\n'+last.rows.map(row=>row.join(',')).join('\n')],{type:'text/csv'}),id+'.csv');
   $('png').onclick=()=>chartEl.toBlob(blob=>download(blob,id+'.png'));

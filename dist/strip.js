@@ -1,8 +1,9 @@
+import {sampleButton} from "./samples.js";
 import { costs, solve, detectPaper } from "./seams.js";
 export function strip(root) {
   root.innerHTML = `<div class="panel"><div class="row"><button class="primary" id=pick>Choose images</button><input hidden aria-label="Strip images" type=file multiple accept="image/*"><button id=sample>Try sample</button></div>
 <p>Drop one scan or 2–15 individual strip images. Use vertical pieces from one page, cropped to the same height.</p></div>
-<div class="strip-controls"><label>Strips in scan <input id=count type=number min=2 max=15 value=8></label><button id=detect disabled>Detect gaps</button><button id=solve class=primary>Match edges</button><button id=reset>Reset order</button></div>
+<div class="strip-controls" hidden><label>Strips in scan <input id=count type=number min=2 max=15 value=8></label><button id=detect disabled>Detect gaps</button><button id=solve class=primary>Match edges</button><button id=reset>Reset order</button></div>
 <p role=status></p><canvas></canvas><div class=row id=order></div>
 <div class=row><button id=turn disabled>Rotate selected 180°</button><button id=undo disabled>Undo</button><button id=flip>Rotate page 180°</button></div>
 <p class=hint>Select two strips in the image or by number to swap them. Select one strip to correct its orientation. Use Detect gaps for light paper on a dark background. Blank edges can give equally good matches.</p>
@@ -164,18 +165,16 @@ export function strip(root) {
       status.textContent = e.message;
     }
   };
-  async function load(files) {
+  async function load(files, example=false) {
     let ticket = ++version;
     try {
       if (files?.length > 15) throw Error("Choose up to 15 images.");
-      let imgs = files
-        ? await Promise.all(Array.from(files, (f) => createImageBitmap(f)))
-        : [document.querySelector("#peak")];
-      if (!files) await imgs[0].decode();
+      let imgs = await Promise.all(Array.from(files, (f) => createImageBitmap(f)));
       if (ticket !== version) return;
-      sample = !files;
+      sample = example;
       if (sample) count.value = 8;
       prepare(imgs);
+      showEditor(true);
     } catch (e) {
       status.textContent = e.message + " Previous result retained.";
     }
@@ -186,7 +185,7 @@ export function strip(root) {
     e.preventDefault();
     load(e.dataTransfer.files);
   };
-  $("#sample").onclick = () => load();
+  sampleButton(root,"strip",files=>load(files,true));
   function download(blob, name) {
     let a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -206,5 +205,8 @@ export function strip(root) {
       ]),
       "seams.csv",
     );
-  load();
+  function showEditor(show){
+    for(const node of root.children)if(node.matches(".strip-controls, canvas, .row, .hint"))node.hidden=!show;
+  }
+  showEditor(false);
 }

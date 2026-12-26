@@ -1,4 +1,4 @@
-import { paint } from "./art.js";
+import { cover } from "./samples.js";
 const icons = {
   Tools: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   Saved: "M6 3h12v18l-6-4-6 4z",
@@ -147,7 +147,7 @@ function grid(favorites) {
       continue;
     let el = document.createElement("div");
     el.className = "card";
-    el.innerHTML = `<a href="#${id}"><canvas width="900" height="450" aria-hidden="true"></canvas><div><h2>${title}</h2><p>${desc}</p></div></a><button aria-label="Save ${title}" aria-pressed="${saved.has(id)}" class="book ${saved.has(id) ? "active" : ""}">${icon("Saved")}</button>`;
+    el.innerHTML = `<a href="#${id}">${cover(id)}<div><h2>${title}</h2><p>${desc}</p></div></a><button aria-label="Save ${title}" aria-pressed="${saved.has(id)}" class="book ${saved.has(id) ? "active" : ""}">${icon("Saved")}</button>`;
     el.querySelector("button").onclick = (e) => {
       saved.has(id) ? saved.delete(id) : saved.add(id);
       try {
@@ -160,7 +160,6 @@ function grid(favorites) {
       }
     };
     $("#grid").append(el);
-    paint(el.querySelector("canvas"), id);
   }
   if (!$("#grid").childElementCount)
     $("#grid").innerHTML =
@@ -191,8 +190,7 @@ async function render() {
           ? "Research"
           : "Media toolkit")) + " · Media Workbench";
   if (tool) {
-    main.innerHTML = `<section id=work><div class="crumb"><a href="#tools">All tools</a><span>/</span>${icon(tool[3])}${tool[3]}</div><div class="banner"><div><h1>${tool[1]}</h1><p>${tool[2]}</p></div><canvas aria-hidden="true" width="900" height="450"></canvas></div><section id=mount data-tool="${id}"></section><div class="foot">${icon("shield")} Files stay in this browser. Download your work before switching tools.</div></section>`;
-    paint($(".banner canvas"), id);
+    main.innerHTML = `<section id=work><div class="crumb"><a href="#tools">All tools</a><span>/</span>${icon(tool[3])}${tool[3]}</div><div class="banner"><div><h1>${tool[1]}</h1><p>${tool[2]}</p></div></div><section id=mount data-tool="${id}"></section><div class="foot">${icon("shield")} Files stay in this browser. Download before switching tools. <a target="_blank" rel="noopener" href="https://github.com/RC-6989/media-workbench/blob/main/SAMPLES.md">Sample credits</a></div></section>`;
     const root = $("#mount"),
       mod =
         tool[3]==="Audio" ? "labs" : id === "pen"
