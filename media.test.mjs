@@ -72,3 +72,31 @@ test("fades reach zero at both ends of exported audio", () => {
   assert.equal(view.getInt16(50,true),32767);
   assert.equal(view.getInt16(62,true),0);
 });
+
+import { peaks, rangeFromDrag, followColor } from "./dist/media.js";
+
+test("waveform captures peaks in either channel and short clips",()=>{
+  assert.deepEqual([...peaks([[0,-.5,0,0],[0,0,1,0]],2)],[.5,1]);
+  assert.deepEqual([...peaks([[.5]],3)],[.5,.5,.5]);
+});
+test("dragging reverses, changes edges and reselects",()=>{
+  assert.deepEqual(rangeFromDrag(2,4,1,3,.1),[2,4]);
+  assert.deepEqual(rangeFromDrag(1,4,1,3,.1),[3,4]);
+  assert.deepEqual(rangeFromDrag(3,2,1,3,.1),[1,2]);
+});
+test("local lock follows one connected component through a missing frame",()=>{
+  const frame=(...xs)=>{
+    const data=new Uint8Array(40*4);
+    for(const x of xs) data.set([255,0,0,255],4*x);
+    return data;
+  };
+  const track=followColor(20,2,[255,0,0],10,2,{x:3,y:0});
+  assert.deepEqual(track(frame(2,3,15,16,17)),{x:2.5,y:0,count:2});
+  assert.equal(track(frame(4,15,16,17)),null);
+  assert.deepEqual(track(frame(4,5,15,16,17)),{x:4.5,y:0,count:2});
+  assert.equal(track(frame(19,20)),null);
+});
+test("motion timeline reports changed pixels per transition",()=>{
+  const p=[0,0,0,255,255,255,255,255];
+  assert.equal(accumulate(p,new Uint8Array(8),new Uint16Array(2),20),1);
+});

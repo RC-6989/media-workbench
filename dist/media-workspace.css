@@ -1,0 +1,61 @@
+[data-av] {
+  --tint: #0071e3;
+  --mist: #f5f5f7;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 14px;
+}
+[data-av] .av-source, [data-av] .av-settings {
+  min-width: 0;
+  background: var(--mist);
+  border-radius: 18px;
+  padding: clamp(14px,2.5vw,22px);
+}
+[data-av] .av-title, [data-av] .av-clips > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+[data-av] h3 { font-size: 1.08rem; margin: 0; letter-spacing: -.025em }
+[data-av] [data-length] { font-size: .91rem; color: #4b586b }
+[data-av] [data-player] { margin-top: 12px }
+[data-av] [data-player] p { font-size: .9rem }
+[data-av] [data-player] video { background: #141519; border-radius: 12px }
+[data-av] [data-player] > button { margin-top: 10px }
+[data-av] input[type=range] { accent-color: var(--tint) }
+[data-av] .av-wave { display: block; width: 100%; min-height: 76px; touch-action: none; cursor: crosshair }
+[data-av] .av-range, [data-av] .av-fields { gap: 12px 18px }
+[data-av] label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: .935rem; min-width: 0 }
+[data-av] .av-fields label:has(input[type=range]) { flex: 1 1 250px }
+[data-av] .av-fields input[type=range] { flex: 1; min-width: 90px }
+[data-av] input[type=color] { border: 0; width: 40px; padding: 0; background: transparent; cursor: pointer }
+[data-av] .row:last-child { margin-bottom: 0 }
+[data-av] [data-result] { min-width: 0; overflow-wrap: anywhere }
+[data-av] [data-result] canvas { max-width: 100%; border-radius: 12px }
+[data-av] [data-result] > button {
+  margin: 8px 9px 0 0;
+  display: inline-flex;
+  color: var(--tint);
+  border-radius: 99px;
+  background: #eef6ff;
+  border-color: transparent;
+}
+[data-av] [data-result] > button.av-download:first-of-type { background: var(--tint); color: white }
+[data-av] [data-result] > button:hover { filter: brightness(.94) }
+[data-av] .av-clips { margin-top: 20px; max-height: 330px; overflow-y: auto; padding: 5px 0 }
+[data-av] .av-clips h3 { margin-bottom: 10px }
+[data-av] .av-clips > div { border-top: 1px solid #e1e5eb; padding: 6px 0 }
+[data-av] .av-clips button { color: var(--tint); background: transparent; border: none; padding: 10px 4px }
+[data-av] .av-clips button:hover { text-decoration: underline }
+[data-av] [data-info]:empty,[data-av] [data-result]:empty { display:none }
+[data-av] progress { accent-color: var(--tint); flex: 1; min-width: 100px }
+@media(max-width:540px) {
+  [data-av] .av-range { gap: 8px }
+  [data-av] .av-range label { flex: 1 1 44% }
+  [data-av] .av-range button { padding: 8px 10px; flex: 1 1 auto; font-size: .875rem }
+  [data-av] .av-settings .primary { width: 100% }
+  [data-av] [data-result] > button { margin-right: 5px; padding: 10px 12px }
+}
