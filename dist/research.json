@@ -2,7 +2,7 @@
   [
     "Direct perception and tool use",
     "These are selected public reports, including negative tests and official examples for comparison. View counts are snapshots from the linked coverage. The word “viral” applies to distribution, not reliability. The original X links below come from <a href=\"https://spectrumailab.com/blog/gpt-6-3-astra-capabilities-2026\" target=\"_blank\" rel=\"noopener\">Spectrum AI Lab's illustrated roundup</a>. I could review the roundup and reporting but could not independently inspect the X posts or rerun the experiments.",
-    "Astra accepts audio and video directly. A model can also write a program to measure movement or rank possible matches. Parallax runs those kinds of calculations locally, without sending files to a model. <a href=\"https://github.com/RC-6989/parallax/blob/main/RESEARCH.md\">Read the methodology</a>."
+    "Astra accepts audio and video directly. A model can also write a program to measure movement or rank possible matches. Media Workbench runs those kinds of calculations locally, without sending files to a model. <a href=\"https://github.com/RC-6989/media-workbench/blob/main/RESEARCH.md\">Read the methodology</a>."
   ],
   [
     " <a href=\"https://x.com/thijs/status/2132926162313920640\" target=\"_blank\" rel=\"noopener\">Four shredded pages</a> ",

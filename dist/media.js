@@ -94,7 +94,7 @@ export function accumulate(pixels, previous, scores, threshold) {
 function download(blob, name) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = "parallax-" + name;
+  link.download = "media-workbench-" + name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }

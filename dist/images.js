@@ -571,7 +571,7 @@ export function images(id, root) {
           "Download all as ZIP",
           async () => {
             const blob = await zip(batchFiles);
-            if (key === generation) download(blob, "parallax-images.zip");
+            if (key === generation) download(blob, "media-workbench-images.zip");
           },
           true,
         );
@@ -661,7 +661,7 @@ export function images(id, root) {
       "Download PNG",
       async () => {
         if (pair) render();
-        download(await png(view), "parallax-" + id + ".png");
+        download(await png(view), "media-workbench-" + id + ".png");
       },
       true,
     );

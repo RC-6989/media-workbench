@@ -14,6 +14,6 @@ const rows = lines
 rows.unshift([
   "Direct perception and tool use",
   link(lines.find((s) => s.startsWith("These are selected"))),
-  'Astra accepts audio and video directly. A model can also write a program to measure movement or rank possible matches. Parallax runs those kinds of calculations locally, without sending files to a model. <a href="https://github.com/RC-6989/parallax/blob/main/RESEARCH.md">Read the methodology</a>.',
+  'Astra accepts audio and video directly. A model can also write a program to measure movement or rank possible matches. Media Workbench runs those kinds of calculations locally, without sending files to a model. <a href="https://github.com/RC-6989/media-workbench/blob/main/RESEARCH.md">Read the methodology</a>.',
 ]);
 fs.writeFileSync("dist/research.json", JSON.stringify(rows, null, 2));

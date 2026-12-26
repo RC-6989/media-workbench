@@ -26,6 +26,36 @@ const tools = [
     "Video",
   ],
   [
+    "pen",
+    "Pen motion tracer",
+    "Turn a video of a marked pen into editable handwriting strokes.",
+    "Video",
+  ],
+  [
+    "clean",
+    "Crowd removal",
+    "Remove passing objects by combining frames from a fixed camera.",
+    "Video",
+  ],
+  [
+    "light",
+    "Light painting",
+    "Blend the brightest parts of a clip into a long exposure.",
+    "Video",
+  ],
+  [
+    "cuts",
+    "Scene detector",
+    "Find cuts in a video and export a timestamped storyboard.",
+    "Video",
+  ],
+  [
+    "finish",
+    "Photo finish",
+    "See when objects cross a line by mapping time across an image.",
+    "Video",
+  ],
+  [
     "ink",
     "Ink extractor",
     "Separate handwriting or a signature from its background.",
@@ -94,7 +124,7 @@ let saved = new Set(),
   category = "Tools",
   query = "";
 try {
-  saved = new Set(JSON.parse(localStorage.parallax || "[]"));
+  saved = new Set(JSON.parse(localStorage.mediaWorkbench || "[]"));
 } catch {}
 const groups = ["Tools", "Documents", "Images", "Video", "Audio"];
 function grid(favorites) {
@@ -115,7 +145,7 @@ function grid(favorites) {
     el.querySelector("button").onclick = (e) => {
       saved.has(id) ? saved.delete(id) : saved.add(id);
       try {
-        localStorage.parallax = JSON.stringify([...saved]);
+        localStorage.mediaWorkbench = JSON.stringify([...saved]);
       } catch {}
       if (favorites) grid(true);
       else {
@@ -153,16 +183,21 @@ async function render() {
         ? "Saved tools"
         : id === "research"
           ? "Research"
-          : "Vision toolkit")) + " · Parallax";
+          : "Vision toolkit")) + " · Media Workbench";
   if (tool) {
-    main.innerHTML = `<section id=work><a href="#tools">All tools</a><h1>${tool[1]}</h1><p>${tool[2]} Files stay in this browser.</p><section id=mount></section></section>`;
+    main.innerHTML = `<section id=work><div class="crumb"><a href="#tools">All tools</a><span>/</span>${icon(tool[3])}${tool[3]}</div><div class="banner"><div><h1>${tool[1]}</h1><p>${tool[2]}</p></div><canvas aria-hidden="true" width="900" height="450"></canvas></div><section id=mount></section><div class="foot">${icon("shield")} Files stay in this browser. Download your work before switching tools.</div></section>`;
+    paint($(".banner canvas"), id);
     const root = $("#mount"),
       mod =
-        id === "strip"
-          ? "strip"
-          : ["Video", "Audio"].includes(tool[3])
-            ? "media"
-            : "images";
+        id === "pen"
+          ? "pen"
+          : ["light", "finish", "clean", "cuts"].includes(id)
+            ? "temporal"
+            : id === "strip"
+              ? "strip"
+              : ["Video", "Audio"].includes(tool[3])
+                ? "media"
+                : "images";
     try {
       const fn = (await import("./" + mod + ".js"))[mod];
       if (root.isConnected) cleanup = mod === "strip" ? fn(root) : fn(id, root);

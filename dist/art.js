@@ -10,6 +10,11 @@ export async function paint(canvas, id) {
   c.scale(1.5, 1.5);
   const bg = {
     strip: "#dce8ff",
+    pen: "#ddd9ff",
+    clean: "#dbf4ec",
+    cuts: "#dce8ff",
+    light: "#1e2357",
+    finish: "#fce0e3",
     motion: "#ffe5cc",
     ink: "#dcd7fe",
     diff: "#ccf1e6",
@@ -75,7 +80,126 @@ export async function paint(canvas, id) {
     for (let i = 0; i < 6; i++)
       box(22, 283 + i * 10, 250 - ((i * 51) % 40), 3, "#828996");
   }
-  if (id === "strip") {
+  if (id === "pen") {
+    c.translate(300, 150);
+    c.rotate(-0.08);
+    shadow();
+    box(-217, -105, 434, 220, "#fffffd");
+    flat();
+    for (let y = -83; y < 114; y += 28) box(-217, y, 434, 1, "#aebdde");
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    const stroke = new Path2D(
+      "M-160 28 Q-94 -14 -99 -50 C-104 -79 -146 6 -140 34 C-91 -35 -147 80 -70 8 C-32 -33 -39 19 -83 22 Q-74 64 -14 -12 C35 -84 -18 -81 -30 21 C-18 64 78 -85 44 -59 Q19 -29 11 25 Q18 49 64 6 C87 -13 54 66 47 30 Q45 2 80 4 Q90 22 118 8",
+    );
+    c.lineWidth = 5;
+    c.strokeStyle = "#324bd6";
+    c.stroke(stroke);
+    for (let [x, y] of [
+      [-160, 28],
+      [-99, -50],
+      [-140, 34],
+      [-70, 8],
+      [-30, 21],
+      [11, 25],
+      [80, 4],
+      [118, 8],
+    ]) {
+      circle(x, y, 6, "#345afa");
+      circle(x, y, 3, "white");
+    }
+    c.translate(118, 8);
+    c.rotate(0.56);
+    shadow();
+    box(-12, -206, 24, 175, "#202940");
+    flat();
+    box(-12, -70, 24, 17, "#54e9d9");
+    box(-7, -206, 4, 130, "#ffffff48");
+    c.fillStyle = "#878d9b";
+    c.fill(new Path2D("M-12 -31 L0 0 L12 -31Z"));
+    circle(0, 0, 3, "#172437");
+  } else if (id === "light") {
+    c.shadowBlur = 18;
+    for (let j = 0; j < 7; j++) {
+      let f = ["#8c67ff", "#48dbfd", "#ff7fc6"][j % 3];
+      c.shadowColor = f;
+      c.beginPath();
+      c.moveTo(-20, 185 + 9 * j);
+      c.bezierCurveTo(315, 5 + 9 * j, 170, 345, 340, 220 - j * 14);
+      c.bezierCurveTo(560, 12, 140, -18 + 12 * j, 285, 135);
+      c.quadraticCurveTo(380, 242, 620, 114 + j * 12);
+      c.strokeStyle = f;
+      c.lineWidth = 3;
+      c.stroke();
+    }
+  } else if (id === "finish") {
+    for (let i = 0; i < 8; i++) {
+      box(0, i * 44, 600, 40, "#e68675");
+      let x = 125 + ((i * 83) % 330);
+      c.save();
+      c.translate(x, 20 + i * 44);
+      c.scale(2.5, 1);
+      circle(0, 0, 15, ["#1f386a", "#ffda55", "#364ec1"][i % 3]);
+      box(-4, -15, 5, 30, "white");
+      c.restore();
+    }
+    box(299, 0, 4, 300, "white");
+  } else if (id === "cuts") {
+    c.translate(-22, 59);
+    c.rotate(-0.065);
+    box(0, 0, 700, 232, "#212535");
+    for (let x = 0; x < 700; x += 27) {
+      box(x, 7, 16, 11, bg);
+      box(x, 213, 16, 11, bg);
+    }
+    for (let i = 0; i < 3; i++)
+      c.drawImage(i === 1 ? lake : peak, i * 218, 26, 210, 179);
+    box(211, -18, 4, 266, "#ff6156");
+    circle(213, -18, 9, "#ff6156");
+  } else if (id === "clean") {
+    shadow();
+    c.drawImage(lake, 96, 20, 408, 264);
+    flat();
+    for (let i = 0; i < 3; i++) {
+      c.globalAlpha = 1 - i * 0.32;
+      let x = 154 + i * 64;
+      circle(x, 179, 10, "#202443");
+      line(
+        [
+          [x, 189],
+          [x, 228],
+        ],
+        "#202443",
+        18,
+      );
+      line(
+        [
+          [x - 10, 258],
+          [x, 215],
+          [x + 14, 258],
+        ],
+        "#202443",
+        8,
+      );
+    }
+    c.globalAlpha = 1;
+    box(298, 20, 4, 264, "white");
+    circle(300, 150, 16, "white");
+    line(
+      [
+        [295, 144],
+        [295, 156],
+      ],
+      "#111",
+    );
+    line(
+      [
+        [305, 144],
+        [305, 156],
+      ],
+      "#111",
+    );
+  } else if (id === "strip") {
     for (let i = 0; i < 8; i++) {
       c.save();
       c.translate(111 + i * 49, [59, 22, 49, 16, 36, 56, 12, 38][i]);

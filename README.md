@@ -1,10 +1,10 @@
-# Parallax
+# Media Workbench
 
-[Open the toolkit](https://www.rohitchavali.com/parallax) · [Research notes](RESEARCH.md)
+[Open the toolkit](https://www.rohitchavali.com/media-workbench) · [Research notes](RESEARCH.md)
 
-Parallax is a set of 12 browser tools for documents, images, video and audio. Drop in a file, adjust the controls and download the result. Processing happens on your device. No account, API key or model download is required.
+Media Workbench is a set of 17 browser tools for documents, images, video and audio. Drop in a file, adjust the controls and download the result. Processing happens on your device. No account, API key or model download is required.
 
-![Parallax tool catalog](preview.png)
+[Try pen tracing](https://www.rohitchavali.com/media-workbench#pen) · [Remove moving objects](https://www.rohitchavali.com/media-workbench#clean) · [Detect cuts](https://www.rohitchavali.com/media-workbench#cuts)
 
 ## What you can do
 
@@ -13,20 +13,24 @@ Parallax is a set of 12 browser tools for documents, images, video and audio. Dr
 | Paper and handwriting | Document reassembly, document scanner, ink extractor | Reordered strips and seam scores, a straightened scan or a transparent signature |
 | Images | Image comparison, redaction, palette picker, batch converter | Change maps, flattened redactions, color values or converted files in a ZIP |
 | Video | Motion trails, color tracker, frame extractor | A motion map, timestamped coordinates, individual frames or a contact sheet |
+| Handwriting | Pen motion tracer | Editable pen paths as SVG, PNG and timestamped coordinates |
+| Computational photography | Crowd removal, light painting, scene detector, photo finish | A clean background, long exposure, scene timeline or time-slice image |
 | Audio | Audio activity, audio trimmer | A timeline of sound and silence or a trimmed, optionally normalized WAV |
 
-Try [document reassembly](https://www.rohitchavali.com/parallax#strip). Select **Match edges** on the shuffled mountain photo. Swap any two strips by number and compare the seam score. Download the image or inspect individual joins in the CSV.
+Try [document reassembly](https://www.rohitchavali.com/media-workbench#strip). Select **Match edges** on the shuffled mountain photo. Swap any two strips by number and compare the seam score. Download the image or inspect individual joins in the CSV.
 
 ## How it works
 
 - **Reassembly** measures the mean absolute RGB difference across each possible join. A bitmask dynamic program finds the minimum-cost order in O(n² 2ⁿ) time. The browser limits the search to 15 strips. Blank margins can make different orders equally plausible.
 - **Scanning** maps the corners of a photographed page to a rectangle and samples the original image with bilinear interpolation.
+- **Pen tracking** follows a visible colored marker in a fixed-camera recording. It rejects ambiguous matches and implausible jumps. Scrub the source, remove pen lifts and correct the smoothing before saving. It exports paths, not a transcription.
+- **Temporal processing** takes a median across frames to recover a background or keeps peak channel values to build a light trail. A stationary subject will stay in the median. Scene detection compares color histograms, so a flash can register as a cut.
 - **Motion** counts changes between sampled frames. A separate color tracker reports the center of matching pixels. Camera shake affects the motion map, and similarly colored objects can pull the center off target.
 - **Audio** uses 20 ms windows to compare signal level against a threshold. Loud background noise counts as activity. Audio inputs are limited to 80 MB and 20 minutes.
 
 The tools use JavaScript, Canvas and browser media APIs. Only bookmark IDs are saved in local storage. Supported codecs depend on your browser. Export your work before leaving a tool.
 
-The [research brief](RESEARCH.md) examines 12 reported GPT‑6.3 Astra experiments. It separates direct model perception from software-assisted measurements and identifies claims that lack independent verification. Parallax works with visible or audible evidence. It does not infer passwords or reconstruct arbitrary cross-cut shreds.
+The [research brief](RESEARCH.md) examines 12 reported GPT‑6.3 Astra experiments. It separates direct model perception from software-assisted measurements and identifies claims that lack independent verification. Media Workbench works with visible or audible evidence. It does not infer passwords or reconstruct arbitrary cross-cut shreds.
 
 ## Run locally
 
