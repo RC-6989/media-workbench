@@ -83,14 +83,19 @@ export function centroid(pixels, width, rgb, tolerance) {
 }
 
 export function accumulate(pixels, previous, scores, threshold, compensate = false) {
+  let changed=0;
   const offset = compensate ? exposureDelta(pixels, previous) : 0;
   for (let i = 0; i < pixels.length; i += 4) {
     const difference =
       Math.abs(pixels[i] - previous[i] - offset) +
       Math.abs(pixels[i + 1] - previous[i + 1] - offset) +
       Math.abs(pixels[i + 2] - previous[i + 2] - offset);
-    if (difference > 3 * threshold) scores[i / 4]++;
+    if (difference > 3 * threshold) {
+      scores[i / 4]++;
+      changed++;
+    }
   }
+  return changed;
 }
 
 function download(blob, name) {
@@ -170,19 +175,104 @@ function seek(video, t, signal) {
   });
 }
 
+// A compact envelope keeps scrubbing independent of recording length.
+export function peaks(channels, count) {
+  const bins = new Float32Array(count);
+  const n = channels[0].length;
+  for (let i=0; i<count; i++) {
+    const a = Math.floor(i*n/count);
+    const b = Math.max(a+1, Math.floor((i+1)*n/count));
+    for (const channel of channels) {
+      for (let j=a; j<b; j++) bins[i] = Math.max(bins[i], Math.abs(channel[j]));
+    }
+  }
+  return bins;
+}
+
+// A drag near either edge edits that endpoint. A drag elsewhere starts over.
+export function rangeFromDrag(initial, current, a, b, radius) {
+  if (Math.abs(initial-a) <= radius && Math.abs(initial-a) <= Math.abs(initial-b)) initial = b;
+  else if (Math.abs(initial-b) <= radius) initial = a;
+  return [Math.min(initial, current), Math.max(initial, current)];
+}
+
+// Pick a connected region rather than averaging distant objects.
+// Reuse storage across frames and reject jumps after a lock is established.
+export function followColor(w, h, target, tolerance, minimum, seed) {
+  const mask = new Uint8Array(w*h);
+  const queue = new Uint32Array(w*h);
+  const radius = Math.hypot(w,h)*0.14;
+  let last = seed, vx = 0, vy = 0, lost = 0;
+  return (rgba) => {
+    for (let i=0; i<mask.length; i++) {
+      const k=i*4;
+      mask[i] = rgba[k+3] > 0 && (rgba[k]-target[0])**2 +
+        (rgba[k+1]-target[1])**2 + (rgba[k+2]-target[2])**2 <= tolerance**2;
+    }
+    let best = null, cost = Infinity;
+    for (let i=0; i<mask.length; i++) {
+      if (!mask[i]) continue;
+      mask[i]=0;
+      let count=1, x=0, y=0;
+      queue[0]=i;
+      for (let head=0; head<count; head++) {
+        const k=queue[head], column=k%w;
+        x+=column;
+        y+=Math.floor(k/w);
+        if (column && mask[k-1]) {mask[k-1]=0; queue[count++]=k-1;}
+        if (column+1<w && mask[k+1]) {mask[k+1]=0; queue[count++]=k+1;}
+        if (mask[k-w]) {mask[k-w]=0; queue[count++]=k-w;}
+        if (mask[k+w]) {mask[k+w]=0; queue[count++]=k+w;}
+      }
+      if (count < minimum) continue;
+      x/=count;
+      y/=count;
+      let score=-count;
+      if (last) {
+        const dist = Math.hypot(x-last.x-vx,y-last.y-vy);
+        if (dist > radius*(1+Math.min(lost,5)*0.65) + Math.sqrt(count)/2) continue;
+        score=dist + (last.count ? Math.abs(Math.log(count/last.count))*radius*0.20 : 0);
+      }
+      if (score < cost) {
+        cost=score;
+        best={x,y,count};
+      }
+    }
+    if (!best) {
+      lost++;
+      vx=vy=0;
+      return null;
+    }
+    if (last?.count && !lost) {
+      vx=0.65*(best.x-last.x)+0.35*vx;
+      vy=0.65*(best.y-last.y)+0.35*vy;
+    }
+    lost=0;
+    last=best;
+    return best;
+  };
+}
+
 const guides = {
   audio:
     "Measure quiet and active intervals in a recording. The threshold uses RMS levels over 20 ms windows.",
-  trim: "Choose a section of a recording and save it as a 16-bit WAV. Peak normalization adjusts the whole clip by the same amount.",
+  trim: "Drag over the waveform to choose a clip. Adjust the edges, listen to the preview and save a 16-bit WAV.",
   frames:
     "Save a single frame at the playhead or sample an interval to make a timestamped contact sheet.",
   track:
-    "Pick a distinctive color on the first frame. The trace follows the center of all matching pixels. Use a marker whose color appears nowhere else.",
+    "Pause on a clear frame and sample the object’s color. The tracker follows one region using its size and movement.",
   motion:
     "Map where pixels change between samples. Warm colors indicate more frequent changes. A fixed camera works best.",
 };
 
 export function media(id, root) {
+  if (!document.querySelector("[data-av-style]")) {
+    const link = document.createElement("link");
+    link.dataset.avStyle = "";
+    link.rel = "stylesheet";
+    link.href = new URL("./media-workspace.css", import.meta.url).href;
+    document.head.append(link);
+  }
   const audio = id === "audio" || id === "trim";
   const frames = id === "frames",
     track = id === "track";
@@ -191,42 +281,48 @@ export function media(id, root) {
     previewUrl,
     task,
     generation = 0;
-  let player, channels, rate, duration, width, height, sample, runs, csv;
+  let player, channels, rate, duration, width, height, sample, runs, csv, seed, drawTimeline;
   root.innerHTML = `
     <p>${guides[id]}</p>
-    <div class="panel" data-drop style="text-align:center;padding:26px;border:1px dashed #a0acbd;border-radius:14px">
+    <div class="panel" data-drop>
       <input type="file" hidden accept="${kind}/*${audio ? ",video/*" : ""}">
       <div class="row" style="justify-content:center;margin:0"><button class="primary" data-pick>Choose ${kind}</button>
       <button data-example>Try example</button></div>
       <p style="margin:12px 0 0">Or drop ${audio ? "WAV, MP3 or a video with audio · up to 80 MB" : "MP4, WebM or another browser-playable video"} here</p>
     </div>
     <p role="status" style="overflow-wrap:anywhere"></p>
-    <section hidden>
+    <section data-av hidden>
+      <div class="av-source">
+      <div class="av-title"><h3>Source</h3><span data-length></span></div>
       <div data-player></div>
-      <div class="row" style="margin:14px 0">
+      <div class="row av-range">
         <label>Start (s) <input data-start type="number" min="0" step="0.001" style="width:108px"></label>
         <label>End (s) <input data-end type="number" min="0" step="0.001" style="width:108px"></label>
         <button data-in>Set start here</button><button data-out>Set end here</button>
         <button data-all>Full range</button>
       </div>
-      <div class="row" style="margin-bottom:14px">
+      </div>
+      <div class="av-settings">
+      <h3>${audio ? "Audio settings" : "Sampling"}</h3>
+      <div class="row av-fields">
       ${
         audio
           ? id === "audio"
             ? '<label>Bridge pauses <select data-bridge><option value="0">Off</option><option value="0.1">100 ms</option><option value="0.3">300 ms</option></select></label><label>Activity threshold <input data-level type="range" min="-80" max="-5" value="-35"> <output></output></label>'
             : '<label><input type="checkbox" data-normal> Normalize peak to 95%</label><label><input type=checkbox checked data-fade> Fade edges by 5 ms to reduce clicks</label>'
           : `${id === "motion" ? '<label><input type="checkbox" checked data-exposure> Compensate for exposure shifts</label>' : ""}${track ? '<label>Minimum matched pixels <input type=number data-min min=1 max=100000 value=5></label>' : ""}<label>Samples <input data-count type="number" min="2" max="${frames ? 36 : 300}" value="${frames ? 9 : 60}" style="width:85px"></label>
-        ${track ? '<label>Marker <input type="color" data-color value="#ff683d"></label>' : ""}
+        ${track ? '<label>Target <input type="color" data-color value="#ff683d"></label>' : ""}
         ${
           frames
-            ? "<button data-still>Save current frame</button><label>Sheet detail <select data-detail><option value=460>Standard</option><option value=720>High</option></select></label>"
+            ? "<button data-still>Save current frame</button><label>Sheet detail <select data-detail><option value=460>Standard</option><option value=720>High</option></select></label><label>Columns <select data-cols><option value=0>Auto</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>"
             : `<label>${track ? "Color tolerance" : "Change threshold"} <input data-level type="range" min="1" max="${track ? 200 : 120}" value="${track ? 55 : 24}"> <output></output></label>`
         }`
       }
       </div>
       <div class="row">
-        <button data-run class="primary">${{ frames: "Build contact sheet", motion: "Map motion", track: "Trace marker", audio: "Analyze intervals", trim: "Preview clip" }[id]}</button>
-        <button hidden style="display:none" data-stop>Cancel</button>
+        <button data-run class="primary">${{ frames: "Build contact sheet", motion: "Map motion", track: "Trace object", audio: "Analyze intervals", trim: "Preview clip" }[id]}</button>
+        <button hidden style="display:none" data-stop>Cancel</button><progress data-progress hidden></progress>
+      </div>
       </div>
       <p data-info role="status"></p>
       <div data-result></div>
@@ -253,6 +349,8 @@ export function media(id, root) {
     task?.abort();
     task = null;
     runner.disabled = false;
+    $("[data-progress]").hidden = true;
+    stop.hidden = true;
     stop.style.display = "none";
     reset();
   }
@@ -261,15 +359,23 @@ export function media(id, root) {
     cancel();
     player?.pause?.();
     if (url) URL.revokeObjectURL(url);
+    seed = null;
+    drawTimeline = null;
     channels = null;
     area.replaceChildren();
   }
   function invalidate() {
     cancel();
+    const length=end.valueAsNumber-start.valueAsNumber;
+    $("[data-length]").textContent = length > 0 ? time(length)+" s selected" : "Check range";
+    drawTimeline?.();
     if (level) $("output").textContent = level.value + (audio ? " dBFS" : "");
   }
   section.oninput = (event) => {
-    if (event.target.matches("input,select")) invalidate();
+    if (event.target.matches("input,select") && !event.target.closest("[data-result],[data-player]")) {
+      if (event.target === start) seed = null;
+      invalidate();
+    }
   };
   stop.onclick = cancel;
   $("[data-pick]").onclick = () => $("input").click();
@@ -292,6 +398,7 @@ export function media(id, root) {
       : player.currentTime;
   }
   $("[data-in]").onclick = () => {
+    seed = null;
     start.value = time(pos());
     invalidate();
   };
@@ -300,10 +407,114 @@ export function media(id, root) {
     invalidate();
   };
   $("[data-all]").onclick = () => {
+    seed = null;
     start.value = 0;
     end.value = time(duration);
     invalidate();
   };
+
+  function jump(t) {
+    if (sample && !audio) {
+      const scrub=$("[data-scrub]");
+      scrub.value=t;
+      exampleFrame(player,t);
+    } else {
+      player.pause();
+      player.currentTime=clamp(t,0,duration);
+    }
+  }
+
+  function waveform() {
+    const c=canvas(1600,204);
+    c.className="av-wave";
+    c.setAttribute("aria-label","Drag to select a range, or seek by clicking the waveform.");
+    const ctx=c.getContext("2d");
+    const bars=peaks(channels,800);
+    const scale=84/Math.max(.00001,...bars);
+    const note=document.createElement("p");
+    note.textContent="Drag to select a range. Drag an edge to adjust it or click to seek.";
+    area.prepend(c);
+    area.append(note);
+    const owner=player;
+    drawTimeline=()=>{
+      const x0=clamp(+start.value/duration,0,1)*c.width;
+      const x1=clamp(+end.value/duration,0,1)*c.width;
+      ctx.fillStyle="#f1f3f6";
+      ctx.fillRect(0,0,c.width,c.height);
+      ctx.fillStyle="#dcecff";
+      ctx.fillRect(x0,0,x1-x0,c.height);
+      bars.forEach((v,i)=>{
+        const amp=Math.max(1,v*scale);
+        ctx.fillStyle=i*2>=x0 && i*2<=x1 ? "#0071e3" : "#a2a9b5";
+        ctx.fillRect(i*2,102-amp,1.7,amp*2);
+      });
+      ctx.fillStyle="#0071e3";
+      for (const x of [x0,x1]) {
+        ctx.fillRect(x-2,0,4,c.height);
+        ctx.fillRect(x-7,75,14,54);
+      }
+      ctx.fillStyle="#ed465a";
+      ctx.fillRect(owner.currentTime/duration*c.width-1,0,3,c.height);
+    };
+    owner.ontimeupdate=drawTimeline;
+    const seconds=(e)=>{
+      const r=c.getBoundingClientRect();
+      return clamp((e.clientX-r.left)/r.width,0,1)*duration;
+    };
+    let drag;
+    c.onpointerdown=(e)=>{
+      if (!e.isPrimary) return;
+      owner.pause();
+      c.setPointerCapture(e.pointerId);
+      drag={from:seconds(e),x:e.clientX,a:+start.value,b:+end.value,moved:false};
+    };
+    c.onpointermove=(e)=>{
+      if (!drag || !e.isPrimary || (!drag.moved && Math.abs(e.clientX-drag.x)<3)) return;
+      drag.moved=true;
+      const range=rangeFromDrag(drag.from,seconds(e),drag.a,drag.b,14*duration/c.clientWidth);
+      start.value=time(range[0]);
+      end.value=time(range[1]);
+      invalidate();
+    };
+    c.onpointerup=(e)=>{
+      if (!drag || !e.isPrimary) return;
+      jump(drag.moved ? +start.value : seconds(e));
+      drag=null;
+    };
+    c.onlostpointercapture=()=>{drag=null;};
+  }
+
+  function colorSampler() {
+    const take=document.createElement("button");
+    take.textContent="Pick color at playhead";
+    const selector=canvas(width,height);
+    selector.hidden=true;
+    selector.style.cursor="crosshair";
+    const note=document.createElement("p");
+    take.onclick=()=>{
+      player.pause?.();
+      selector.getContext("2d").drawImage(player,0,0);
+      selector.hidden=false;
+      note.textContent="Click an object to set its color and begin tracking from this frame.";
+      selector.dataset.at=pos();
+    };
+    selector.onclick=(e)=>{
+      const box=selector.getBoundingClientRect();
+      const x=clamp((e.clientX-box.left)/box.width,0,0.99999);
+      const y=clamp((e.clientY-box.top)/box.height,0,0.99999);
+      const rgb=selector.getContext("2d").getImageData(Math.floor(x*width),Math.floor(y*height),1,1).data;
+      const value="#"+Array.from(rgb.slice(0,3),n=>n.toString(16).padStart(2,"0")).join("");
+      $("[data-color]").value=value;
+      seed={x,y};
+      start.value=time(Math.min(+selector.dataset.at,Math.max(0,duration-.001)));
+      if (+end.value<=+start.value) end.value=time(duration);
+      selector.hidden=true;
+      note.textContent="Locked "+value.toUpperCase()+" at "+start.value+" s. Trace to follow the object.";
+      invalidate();
+    };
+    $("[data-color]").oninput=()=>{seed=null;note.textContent="";};
+    area.append(take,note,selector);
+  }
 
   async function load(file) {
     cleanup();
@@ -388,39 +599,8 @@ export function media(id, root) {
         area.append(player, scrub);
         exampleFrame(player, 0);
       }
-      if (track) {
-        const pick = canvas(1, 1);
-        const ctx = pick.getContext("2d");
-        const selector = canvas(width, height);
-        selector.style.cssText = "cursor:crosshair;width:auto;display:block";
-        selector.getContext("2d").drawImage(player, 0, 0);
-        selector.onclick = (e) => {
-          const box = selector.getBoundingClientRect();
-          ctx.drawImage(
-            selector,
-            Math.floor(((e.clientX - box.left) * width) / box.width),
-            Math.floor(((e.clientY - box.top) * height) / box.height),
-            1,
-            1,
-            0,
-            0,
-            1,
-            1,
-          );
-          const rgb = ctx.getImageData(0, 0, 1, 1).data;
-          $("[data-color]").value =
-            "#" +
-            Array.from(rgb.slice(0, 3), (n) =>
-              n.toString(16).padStart(2, "0"),
-            ).join("");
-          invalidate();
-        };
-        const details = document.createElement("details");
-        details.innerHTML =
-          '<summary style="cursor:pointer">Pick color from first frame</summary>';
-        details.append(selector);
-        area.append(details);
-      }
+      if (track) colorSampler();
+      if (audio) waveform();
       status.textContent =
         (sample ? "Example" : file.name) +
         " · " +
@@ -447,9 +627,9 @@ export function media(id, root) {
     const button = document.createElement("button");
     button.textContent = text;
     button.onclick = fn;
-    button.style.display = "inline-flex";
-    button.style.margin = "10px 8px 10px 0";
+    if (text.startsWith("Download")) button.className="av-download";
     result.append(button);
+    return button;
   }
   function png(c, name) {
     c.toBlob((blob) => {
@@ -559,11 +739,48 @@ export function media(id, root) {
       ctx.fillText(time(a + (i * (b - a)) / 5) + "s", 8 + i * 236, 269);
     }
     showCanvas(c);
+    activityList();
     c.style.cursor = "pointer";
     c.onclick = (e) => {
       const rect = c.getBoundingClientRect();
       player.currentTime = a + ((e.clientX - rect.left) / rect.width) * (b - a);
     };
+  }
+
+  function activityList() {
+    const active = runs.filter(r=>r.active);
+    if (!active.length) return;
+    const list=document.createElement("div");
+    list.className="av-clips";
+    const title=document.createElement("h3");
+    title.textContent="Active intervals · "+active.length;
+    list.append(title);
+    let displayed=0;
+    const more=document.createElement("button");
+    more.textContent="Show more";
+    function page() {
+      more.remove();
+      for (const {start:a,end:b} of active.slice(displayed,displayed+20)) {
+        const row=document.createElement("div");
+        const seek=document.createElement("button");
+        seek.textContent=time(a)+" – "+time(b)+" s";
+        seek.setAttribute("aria-label","Seek to "+time(a)+" seconds");
+        seek.onclick=()=>jump(a);
+        const save=document.createElement("button");
+        save.textContent="Save WAV";
+        save.onclick=()=>{
+          const data=waveFile(channels,rate,Math.round(a*rate),Math.round(b*rate),false,5);
+          download(new Blob([data],{type:"audio/wav"}),"interval-"+time(a)+"s.wav");
+        };
+        row.append(seek,save);
+        list.append(row);
+        displayed++;
+      }
+      if (displayed<active.length) list.append(more);
+    }
+    more.onclick=page;
+    page();
+    result.append(list);
   }
 
   async function analyzeVideo(a, b, signal) {
@@ -576,12 +793,16 @@ export function media(id, root) {
       h = Math.max(1, Math.round(height * scale));
     const c = canvas(w, h),
       ctx = c.getContext("2d", { willReadFrequently: true });
-    const columns = Math.ceil(Math.sqrt(n));
+    const columns = frames ? Math.min(n,+$("[data-cols]").value || Math.ceil(Math.sqrt(n))) : 1;
+    if (frames && (columns*w>8192 || Math.ceil(n/columns)*(h+26)>8192)) {
+      throw Error("The sheet is too tall or wide. Set Columns to Auto or lower the detail.");
+    }
     const out = frames
       ? canvas(columns * w, Math.ceil(n / columns) * (h + 26))
       : canvas(w, h);
     const output = out.getContext("2d");
     const scores = new Uint16Array(w * h);
+    let adjustMap;
     const marker =
       track &&
       $("[data-color]")
@@ -589,6 +810,13 @@ export function media(id, root) {
         .match(/../g)
         .map((s) => parseInt(s, 16));
     const points = [];
+    const follow = track && followColor(w,h,marker,+level.value,Math.max(1,+$("[data-min]").value),
+      seed ? {x:seed.x*w, y:seed.y*h} : null);
+    const timeline = [];
+    const progress=$("[data-progress]");
+    progress.hidden=false;
+    progress.max=n;
+    progress.value=0;
     let previous;
     if (!sample) player.pause();
     for (let i = 0; i < n; i++) {
@@ -599,6 +827,7 @@ export function media(id, root) {
         await new Promise((resolve) => setTimeout(resolve, 0));
       if (signal.aborted) return;
       frame(c, t);
+      progress.value=i+1;
       if (frames) {
         const x = (i % columns) * w,
           y = Math.floor(i / columns) * (h + 26);
@@ -612,15 +841,28 @@ export function media(id, root) {
         if (!i) output.drawImage(c, 0, 0);
         const pixels = ctx.getImageData(0, 0, w, h).data;
         if (track) {
-          const point = centroid(pixels, w, marker, +level.value);
-          points.push({t, point: point?.count >= Math.max(1,+$("[data-min]").value) ? point : null});
+          points.push({t, point:follow(pixels)});
         } else {
-          if (previous) accumulate(pixels, previous, scores, +level.value, $("[data-exposure]").checked);
+          if (previous) {
+            const changed=accumulate(pixels,previous,scores,+level.value,$("[data-exposure]").checked);
+            timeline.push([t,100*changed/scores.length]);
+          }
           previous = pixels;
         }
       }
     }
-    if (frames)
+    if (frames) {
+      const times=Array.from({length:n},(_,i)=>a+(b-a)*i/n);
+      csv=["frame,time_s", ...times.map((t,i)=>[i+1,time(t)].join(","))].join("\n");
+      out.onclick=async e=>{
+        const box=out.getBoundingClientRect();
+        const col=Math.floor((e.clientX-box.left)*columns/box.width);
+        const row=Math.floor((e.clientY-box.top)*Math.ceil(n/columns)/box.height);
+        const i=row*columns+col;
+        if (i>=n) return;
+        jump(times[i]);
+        info.textContent="Frame "+(i+1)+" · "+time(times[i])+" s. Save current frame exports it at source resolution.";
+      };
       info.textContent =
         n +
         " frames · " +
@@ -628,8 +870,8 @@ export function media(id, root) {
         " s spacing · " +
         out.width +
         " × " +
-        out.height;
-    else if (track) {
+        out.height+" px. Select a tile to move the playhead.";
+    } else if (track) {
       const rows = ["time_s,x_px,y_px,matched_sample_pixels"];
       let found = 0,
         last;
@@ -680,24 +922,38 @@ export function media(id, root) {
         if (score) changed++;
         max = Math.max(max, score);
       }
-      for (let i = 0; i < scores.length; i++) {
-        if (!scores[i]) continue;
-        const value = Math.sqrt(scores[i] / max);
-        const rgb = [255, 210 * (1 - value) + 36, 40];
-        for (let k = 0; k < 3; k++)
-          pixels.data[4 * i + k] =
-            pixels.data[4 * i + k] * 0.17 + rgb[k] * 0.83;
-      }
-      output.putImageData(pixels, 0, 0);
-      info.textContent =
-        ((100 * changed) / scores.length).toFixed(1) +
-        "% of sampled pixels changed. Peak frequency was " +
-        max +
-        " of " +
-        (n - 1) +
-        " transitions.";
+      const base=pixels.data.slice();
+      const strongest=timeline.reduce((best,entry)=>entry[1]>best[1]?entry:best);
+      csv=["time_s,changed_percent",...timeline.map(([t,p])=>[time(t),p.toFixed(5)].join(","))].join("\n");
+      adjustMap=()=>{
+        const options=document.createElement("div");
+        options.className="row av-map";
+        options.innerHTML='<label>Overlay <input data-opacity type="range" min="0" max="100" value="85"></label><label>Background <select data-base><option>First frame</option><option>Dark</option></select></label>';
+        result.prepend(options);
+        function redraw() {
+          const alpha=+$("[data-opacity]").value/100;
+          const dark=$("[data-base]").value==="Dark";
+          for (let i=0;i<scores.length;i++) {
+            const k=i*4, value=max ? Math.sqrt(scores[i]/max) : 0;
+            const opacity=value ? alpha : 0;
+            pixels.data[k]=(dark?12:base[k])*(1-opacity)+255*opacity;
+            pixels.data[k+1]=(dark?20:base[k+1])*(1-opacity)+(244-212*value)*opacity;
+            pixels.data[k+2]=(dark?36:base[k+2])*(1-opacity)+40*opacity;
+          }
+          output.putImageData(pixels,0,0);
+        }
+        options.oninput=redraw;
+        redraw();
+        if (max) addButton("Inspect peak · "+time(strongest[0])+" s",()=>jump(strongest[0]));
+      };
+      info.textContent=
+        (100*changed/scores.length).toFixed(1)+"% of pixels changed at least once. "+
+        (max ? "Most movement at "+time(strongest[0])+" s ("+strongest[1].toFixed(1)+"% of frame)." :
+          "Reduce the threshold or choose a longer time range.");
     }
     showCanvas(out);
+    if (frames) out.style.cursor="pointer";
+    adjustMap?.();
   }
 
   runner.onclick = async () => {
@@ -721,6 +977,8 @@ export function media(id, root) {
     } finally {
       if (task === own) {
         stop.style.display = "none";
+        stop.hidden=true;
+        $("[data-progress]").hidden=true;
         runner.disabled = false;
         task = null;
       }

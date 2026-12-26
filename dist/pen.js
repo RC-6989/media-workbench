@@ -1,3 +1,4 @@
+import {luminance, suggest, tip, followBarrel} from "./barrel.js";
 // One flood-fill queue per run. Measuring separate components avoids drawing
 // an imaginary point between two different objects of the same color.
 export function segmenter(width, height) {
@@ -170,72 +171,98 @@ const samples = {
   spiral:
     "M320 180 C320 157 359 159 359 190 C358 245 270 241 267 179 C263 94 403 85 406 185 C410 321 190 333 185 177 C182 -21 477 -20 482 183",
 };
+// No trace or marker is drawn on the page. The grip occludes the writing
+// end. Only the rendered pixels are passed to the tracker.
 function makeSample(shape) {
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", samples[shape]);
-  const length = path.getTotalLength();
-  return (ctx, t) => {
-    ctx.fillStyle = "#f7f7f3";
-    ctx.fillRect(0, 0, 640, 360);
-    ctx.fillStyle = "#d3d8dc";
-    for (let y = 0; y < 360; y += 18)
-      for (let x = 0; x < 640; x += 18) ctx.fillRect(x, y, 2, 2);
-    const { x, y } = path.getPointAtLength((length * t) / 3);
+  const path = document.createElementNS("http://www.w3.org/2000/svg","path");
+  path.setAttribute("d",samples[shape]);
+  const length=path.getTotalLength();
+  return (ctx,t)=>{
+    ctx.fillStyle="#faf9f5";
+    ctx.fillRect(0,0,640,360);
+    ctx.fillStyle="#dfe4eb";
+    for(let y=19;y<360;y+=22) ctx.fillRect(0,y,640,1);
+    const at=path.getPointAtLength(length*t/3);
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(0.62);
-    ctx.fillStyle = "#1c2a48";
-    ctx.fillRect(-11, -350, 22, 347);
-    ctx.fillStyle = "#4e607d";
-    ctx.fillRect(-8, -350, 5, 332);
-    ctx.fillStyle = "#fb305c";
-    ctx.beginPath();
-    ctx.arc(0, 0, 11, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.translate(96+at.x*.67,151+at.y*.5);
+    ctx.rotate(.54+.102*Math.sin(4*t));
+    ctx.shadowColor="#32251d34";
+    ctx.shadowBlur=5;
+    ctx.shadowOffsetX=3;
+    ctx.shadowOffsetY=3;
+    const body=ctx.createLinearGradient(-8,0,8,0);
+    body.addColorStop(0,"#242527");
+    body.addColorStop(.28,"#62666a");
+    body.addColorStop(.65,"#36383c");
+    body.addColorStop(1,"#17181a");
+    ctx.fillStyle=body;
+    ctx.beginPath();ctx.roundRect(-8,-160,16,160,5);ctx.fill();
+    ctx.fillStyle="#d9b398";
+    ctx.beginPath();ctx.roundRect(-25,-50,240,115,40);ctx.fill();
+    ctx.fillStyle="#e2bea0";
+    ctx.beginPath();ctx.roundRect(-20,-52,96,38,19);ctx.fill();
+    ctx.fillStyle="#efcdb4";
+    ctx.beginPath();ctx.roundRect(-19,-17,118,39,19);ctx.fill();
     ctx.restore();
   };
 }
 
 export function pen(id, root) {
-  root.innerHTML = `
-    <p>Use a fixed camera and a bright, round marker near the pen tip. Keep the marker visible, with no matching colors in the background. Trace one continuous stroke at a time.</p>
-    <div class="panel">
-      <div class="row"><button class="primary" data-open>Choose video</button>
+  root.innerHTML = `<section class="pen-studio">
+    <div class="panel pen-import">
       <input type=file accept="video/*" hidden>
-      <button data-demo>Try sample</button><label>Sample path <select data-shape><option value=hello>Cursive hello</option><option value=spiral>Spiral</option><option value=wave>Wave</option></select></label></div>
-      <p>Drop a video here. MP4 and WebM support depends on your browser.</p>
-      <div data-file style="overflow-wrap:anywhere"></div>
+      <div class="row"><button class="primary" data-open>Choose video</button>
+      <button data-demo>Try sample</button><label class="shape">Example <select data-shape><option value=hello>Cursive hello</option><option value=spiral>Spiral</option><option value=wave>Wave</option></select></label></div>
+      <p data-file>Drop a recording here. A steady side view of the pen works best. The page can be out of sight.</p>
     </div>
     <p role=status></p>
     <div data-controls hidden>
-      <p>Scrub to a clear frame and click the colored tip to sample its color. Set the time range to exclude pen lifts.</p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px">
-        <div><h3>Source</h3>
-          <canvas aria-label="Source frame. Click to select marker color." data-source style="width:100%;cursor:crosshair"></canvas>
-          <div class="row"><button data-play>Play</button><input aria-label="Source time" type=range data-time min="0" step=".001" value=0 style="min-width:90px;flex:1"><output data-second></output></div>
+      <div class="row pen-toolbar">
+        <div class="segments" aria-label="Tracking method">
+          <button data-plain aria-pressed="true">Ordinary pen</button>
+          <button data-marked aria-pressed="false">Color marker</button>
         </div>
-        <div><h3>Pen path</h3>
-          <div style="position:relative;margin:14px 0">
-            <canvas data-trace width=800 height=450 aria-label="Reconstructed pen path" style="width:100%;margin:0;background:white;border:1px solid #d9dee8"></canvas>
-            <span data-cursor hidden style="position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:14px;height:14px;background:#fb305c;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #0003"></span>
+        <button data-pick>Find pen</button><button data-swap>Reverse direction</button>
+      </div>
+      <p data-guide></p>
+      <div class="pen-panes">
+        <div>
+          <h3>Source video</h3>
+          <div class="pen-view"><canvas aria-label="Source video. Select the back end, then the grip." data-source></canvas></div>
+          <div class="row playback"><button data-play>Play</button><input aria-label="Source time" type=range data-time min="0" step=".001" value=0><output data-second></output></div>
+        </div>
+        <div>
+          <h3>Estimated path</h3>
+          <div class="pen-view" style="position:relative">
+            <canvas data-trace width=800 height=450 aria-label="Estimated movement of pen tip"></canvas>
+            <span data-cursor hidden></span>
+            <span data-empty>Trace the pen to see its path</span>
           </div>
           <p data-quality></p>
         </div>
       </div>
-      <div class=row>
-        <label>Marker <input type=color data-color value="#fb305c"></label>
-        <label>Tolerance <input type=range data-tol min=5 max=180 value=64> <output data-limit>64</output></label>
-        <label>Min. area (px) <input data-area type=number value=5 min=1 max=2000></label>
-      </div>
-      <div class=row>
-        <label>Start (s) <input data-start type=number value=0 min=0 step=".01"></label>
-        <label>End (s) <input data-end type=number min=0 step=".01"></label>
-        <label>Samples/s <select data-fps><option>12</option><option>24</option><option selected>30</option><option>60</option></select></label>
-        <button class=primary data-run>Trace pen</button>
-        <button data-stop disabled>Stop</button>
-      </div>
-      <progress data-progress hidden style="width:100%"></progress>
-      <p data-log role=status></p>
+      <section class="pen-settings">
+        <div data-barrel class="row">
+          <label>Hidden length <input type=range min=0 max=220 step=1 value=60 data-offset><output data-distance>60%</output></label>
+          <label>Pen width <input type=range min=3 max=60 step=1 value=14 data-diameter><output data-thick>14 px</output></label>
+        </div>
+        <p data-advice>Adjust the dashed line so its orange end reaches the estimated tip. The percentage is relative to the visible section. Change it after tracing without rerunning the tracker.</p>
+        <div data-pigment class=row hidden>
+          <label>Marker <input type=color data-color value="#fb305c"></label>
+          <label>Tolerance <input type=range data-tol min=5 max=180 value=64> <output data-limit>64</output></label>
+          <label>Min. area (px) <input data-area type=number value=5 min=1 max=2000></label>
+        </div>
+        <div class="row pen-range">
+          <label>Start (s) <input data-start type=number value=0 min=0 step=".001"></label>
+          <label>End (s) <input data-end type=number min=0 step=".001"></label>
+          <label>Samples/s <select data-fps><option>12</option><option>24</option><option selected>30</option><option>60</option></select></label>
+          <button class=primary data-run>Trace pen</button>
+          <button data-stop hidden>Stop</button>
+        </div>
+        <div class="row trim-here"><button data-in>Start here</button><button data-out>End here</button><button data-full>Reset range</button></div>
+        <progress data-progress hidden style="width:100%"></progress>
+        <p data-log role=status></p>
+      </section>
       <div data-post hidden>
         <div class=row>
           <label>Smoothing <input data-smooth type=range min=0 max=6 value=1> <output data-radius>1</output></label>
@@ -253,8 +280,8 @@ export function pen(id, root) {
         </details>
         <div class=row><button data-png class=primary>Download PNG</button><button data-svg>Download SVG</button><button data-csv>Track CSV</button></div>
       </div>
-      <p>Play or scrub to follow the pink dot along the path. Skipped samples leave gaps. Movement above the page can appear as a stroke even when the tip is lifted.</p>
-    </div>`;
+      <p>Scrub to compare the source with the estimated path. A pen lift can look like a stroke. Remove those sections before exporting. Camera shake and changes in depth can distort the path.</p>
+    </div></section>`;
   const $ = (key) => root.querySelector("[data-" + key + "]");
   const file = root.querySelector("input[type=file]"),
     status = root.querySelector("[role=status]");
@@ -276,11 +303,98 @@ export function pen(id, root) {
     status.textContent = e.message || "Could not load this video.";
   };
   const exclusions = [];
+  let plain=true, seed=null, pending=null, raw=null, frameTime=0;
+  const offset=()=>+$("offset").value/100;
+  const read=()=>preview.getImageData(0,0,source.width,source.height);
+  function dot(p,color) {
+    preview.beginPath(); preview.arc(p.x,p.y,5,0,2*Math.PI);
+    preview.fillStyle=color;preview.fill();
+    preview.lineWidth=2;preview.strokeStyle="white";preview.stroke();
+  }
+  function overlay(pose){
+    if(!raw)return;
+    preview.putImageData(raw,0,0);
+    if (!plain)return;
+    if (pending){dot(pending,"#0071e3");return;}
+    if(!pose)return;
+    const {a,b}=pose,c=tip(pose,offset());
+    preview.save();
+    function line(p,q,color,width){
+      preview.beginPath();preview.moveTo(p.x,p.y);preview.lineTo(q.x,q.y);
+      preview.lineWidth=width;preview.strokeStyle=color;preview.stroke();
+    }
+    line(a,b,"#007aff44",+$("diameter").value);
+    line(a,b,"#007aff",2);
+    preview.setLineDash([5,4]);line(b,c,"#f57818",2);
+    preview.restore();
+    dot(a,"#0071e3");dot(b,"#0071e3");dot(c,"#f57818");
+  }
+  function redraw(){
+    if(!raw)return;
+    const i=records.length? Math.round((frameTime-records[0].t)*+$("fps").value):-1;
+    const r=records[i];
+    overlay(r ? (r.reason==="removed" ? null:r.pose) : Math.abs(frameTime-(seed?.time??-1))<.02 ? seed:null);
+  }
+  function setSeed(a,b,diameter){
+    seed={a,b,time:frameTime,gray:luminance(raw.data)};
+    pending=null;
+    if(diameter)$("diameter").value=diameter;
+    $("thick").textContent=$("diameter").value+" px";
+    $("guide").textContent="Check the blue line. To correct it, tap the back end of the pen, then the exposed barrel nearest the grip. The orange dot estimates the tip.";
+    $("swap").disabled=false;
+    overlay(seed);
+  }
+  function auto(){
+    if(!ready || running || !raw)return;
+    pause();clear();pending=null;seed=null;
+    const s=suggest(luminance(raw.data),source.width,source.height);
+    if(s)setSeed(s.a,s.b,s.diameter);
+    else {
+      overlay(null);
+      $("guide").textContent="Select the pen manually. Tap its back end, then the exposed barrel nearest the grip.";
+      $("swap").disabled=true;
+    }
+  }
+  function method(value){
+    plain=value;pending=null;seed=null;
+    $("plain").setAttribute("aria-pressed",plain);
+    $("marked").setAttribute("aria-pressed",!plain);
+    for(const key of ["barrel","pick","swap","advice"])$(key).hidden=!plain;
+    $("pigment").hidden=plain;
+    $("guide").textContent=plain?"Find a clear frame and select the pen.":"Click a distinct color on the pen in the source video.";
+    clear();overlay(null);
+    if(plain && ready)auto();
+  }
+  $("plain").onclick=()=>method(true);
+  $("marked").onclick=()=>method(false);
+  $("pick").onclick=auto;
+  $("swap").onclick=()=>{
+    if(!seed)return;
+    clear();pending=null;
+    [seed.a,seed.b]=[seed.b,seed.a];
+    move(seed.time);
+  };
+  $("offset").oninput=()=>{
+    $("distance").textContent=$("offset").value+"%";
+    const update=r=>{if(r.pose&&r.reason!=="removed")r.point=tip(r.pose,offset());};
+    records.forEach(update);
+    exclusions.forEach(list=>list.forEach(update));
+    if(records.length)render();
+    redraw();
+  };
+  $("diameter").oninput=()=>{
+    clear();$("thick").textContent=$("diameter").value+" px";redraw();
+  };
+  $("in").onclick=()=>{pause();$("start").value=frameTime.toFixed(3);clear();if(plain)auto();};
+  $("out").onclick=()=>{pause();$("end").value=Math.min(duration,frameTime).toFixed(3);clear();};
+  $("full").onclick=()=>{clear();$("start").value=0;$("end").value=Math.min(900/+$("fps").value,duration);};
+
   function marks() {
     $("from").textContent = (+$("time").value).toFixed(3) + " s";
     $("until").textContent = (+$("time").value).toFixed(3) + " s";
   }
   const clear = () => {
+    $("empty").hidden=false;
     replay = [];
     $("cursor").hidden = true;
     exclusions.length = 0;
@@ -324,9 +438,13 @@ export function pen(id, root) {
     }
   }
   function show(t) {
+    if(pending && Math.abs(t-pending.time)>.001)pending=null;
     cursorAt(t);
     if (sample) sample(preview, t);
     else preview.drawImage(video, 0, 0, source.width, source.height);
+    frameTime=t;
+    raw=read();
+    if(!running)redraw();
     $("second").textContent = t.toFixed(2) + " s";
     $("time").value = t;
   }
@@ -336,6 +454,7 @@ export function pen(id, root) {
   }
   function busy(state) {
     for (const key of [
+      "plain","marked","pick","swap","in","out","full","offset","diameter",
       "run",
       "play",
       "time",
@@ -347,7 +466,8 @@ export function pen(id, root) {
       "fps",
     ])
       $(key).disabled = state;
-    $("stop").disabled = !state;
+    $("stop").hidden = !state;
+    $("swap").disabled=state||!seed;
     $("progress").hidden = !state;
   }
   function setup(w, h, d) {
@@ -369,11 +489,13 @@ export function pen(id, root) {
     $("controls").hidden = false;
     ready = true;
     show(0);
+    method(true);
     status.textContent = "";
     $("quality").textContent = "Waiting for a trace.";
   }
   function open(input) {
     dispose();
+    raw=null;seed=null;pending=null;
     clear();
     busy(false);
     $("controls").hidden = true;
@@ -382,6 +504,7 @@ export function pen(id, root) {
       : "Synthetic pen movement · " + $("shape").value;
     if (!input) {
       sample = makeSample($("shape").value);
+      $("offset").value=58; $("distance").textContent="58%";
       $("color").value = "#fb305c";
       $("area").value = 5;
       $("fps").value = 60;
@@ -477,6 +600,18 @@ export function pen(id, root) {
       source.height - 1,
       Math.floor(((e.clientY - box.top) * source.height) / box.height),
     );
+    if(plain){
+      clear();
+      if(!pending){
+        pending={x,y,time:frameTime};
+        seed=null;$("swap").disabled=true;
+        overlay(null);
+        $("guide").textContent="Now tap the same pen near the grip, just before it disappears behind the hand.";
+      }else if(Math.hypot(pending.x-x,pending.y-y)<18){
+        $("guide").textContent="Move farther along the pen. Choose at least 18 pixels of visible barrel.";
+      }else setSeed(pending,{x,y});
+      return;
+    }
     const rgb = preview.getImageData(x, y, 1, 1).data.slice(0, 3);
     $("color").value =
       "#" + Array.from(rgb, (c) => c.toString(16).padStart(2, "0")).join("");
@@ -520,7 +655,7 @@ export function pen(id, root) {
       " removed.";
     if (!groups.length) {
       $("log").textContent =
-        "No continuous path found. Select the marker in the source and adjust tolerance or minimum area.";
+        plain ? "No continuous path. Pick a clearer view of the cap, adjust the width, or trim the clip." : "No continuous path. Select the marker in the source and adjust tolerance.";
       return;
     }
     const points = groups.flat();
@@ -572,6 +707,8 @@ export function pen(id, root) {
       width +
       '"/></svg>';
     $("post").hidden = false;
+    $("empty").hidden=true;
+    redraw();
   }
   for (const key of ["smooth", "size", "x", "y"])
     $(key).oninput = () => {
@@ -602,6 +739,10 @@ export function pen(id, root) {
         "Use 2–900 samples within the clip and a minimum area of 1–2000 whole pixels.";
       return;
     }
+    if(plain && (!seed || seed.time<from-.002 || seed.time>to+.002)){
+      $("log").textContent="Choose a frame inside the selected range, then tap Find pen or select two points on the pen.";
+      return;
+    }
     const controller = new AbortController();
     running = controller;
     busy(true);
@@ -616,23 +757,28 @@ export function pen(id, root) {
     progress.max = count;
     progress.value = 0;
     try {
-      for (let i = 0; i < count; i++) {
-        const t = from + i / fps;
+      // Follow both ways from the chosen calibration frame. Always register
+      // against the original patch, never paint the overlay onto the input.
+      const anchor=plain?Math.min(count-1,Math.max(0,Math.round((seed.time-from)*fps))):0;
+      const positions=[];
+      for(let k=anchor;k<count;k++) positions.push(k);
+      for(let k=anchor-1;k>=0;k--) positions.push(k);
+      let follow;
+      for(let j=0;j<count;j++){
+        const i=positions[j],t=from+i/fps;
+        if(plain && (i===anchor || i===anchor-1))follow=followBarrel(seed.gray,source.width,source.height,seed.a,seed.b,+$("diameter").value);
         if (video) await waitForFrame(video, t, controller.signal);
         controller.signal.throwIfAborted();
         show(t);
-        const pixels = preview.getImageData(
-          0,
-          0,
-          source.width,
-          source.height,
-        ).data;
-        records.push({ ...next(find(pixels, color, tolerance, area)), t });
-        progress.value = i + 1;
-        if (i % 6 === 0) {
-          $("log").textContent =
-            "Reading sample " + (i + 1) + " of " + count + "…";
-          await new Promise((resolve) => setTimeout(resolve, 0));
+        if(plain){
+          const match=follow(luminance(raw.data));
+          records[i]={...match,point:tip(match.pose,offset()),t};
+          overlay(match.pose);
+        }else records[i]={...next(find(raw.data,color,tolerance,area)),t};
+        progress.value=j+1;
+        if(j%5===0){
+          $("log").textContent="Tracking "+(j+1)+" of "+count+" frames…";
+          await new Promise(resolve=>setTimeout(resolve,0));
           controller.signal.throwIfAborted();
         }
       }
@@ -645,6 +791,7 @@ export function pen(id, root) {
       marks();
       render();
     } catch (e) {
+      if (running === controller) records=[];
       if (running === controller)
         $("log").textContent = controller.signal.aborted
           ? "Stopped."
@@ -707,17 +854,17 @@ export function pen(id, root) {
   $("svg").onclick = () =>
     save(new Blob([markup], { type: "image/svg+xml" }), "svg");
   $("csv").onclick = () => {
-    const rows = records.map(({ t, point, reason }) =>
+    const rows = records.map(({ t, point, reason, score, pose }) =>
       [
         t.toFixed(5),
         point?.x.toFixed(3),
         point?.y.toFixed(3),
         point?.area,
-        reason,
+        reason, score?.toFixed(4), pose?.a.x.toFixed(2), pose?.a.y.toFixed(2), pose?.b.x.toFixed(2), pose?.b.y.toFixed(2),
       ].join(","),
     );
     save(
-      new Blob(["time_s,x_px,y_px,area_px,status\n" + rows.join("\n")], {
+      new Blob(["time_s,x_px,y_px,area_px,status,correlation,back_x,back_y,grip_x,grip_y\n" + rows.join("\n")], {
         type: "text/csv",
       }),
       "csv",

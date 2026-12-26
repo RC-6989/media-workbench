@@ -34,6 +34,12 @@ try {
         await page.mouse.up();
       }
     }
+    if (hash==='#pen') {
+      await mount.locator('[data-post]').waitFor();
+      const quality=await mount.locator('[data-quality]').innerText();
+      console.log('Pen coverage',quality);
+      assert.ok(parseInt(quality)>=171);
+    }
     const save = hash === '#resize' ? mount.locator('a[download]').first() :
       mount.getByRole('button',{name:/Download (PNG|SVG|WAV|CSS)/}).first();
     const [download] = await Promise.all([page.waitForEvent('download'), save.click()]);
