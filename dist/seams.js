@@ -44,3 +44,31 @@ export function solve(cost) {
   }
   return out;
 }
+
+// Detect light paper on a dark scanner bed. Require sustained contrast so
+// a few dark letters or specks cannot split a strip into multiple pieces.
+export function bands(brightness, minimum = 4) {
+  const found = [];
+  let start = -1;
+  for (let x = 0; x <= brightness.length; x++) {
+    if (brightness[x] >= 0.42) {
+      if (start < 0) start = x;
+    } else if (start >= 0) {
+      if (x - start >= minimum) found.push([start, x]);
+      start = -1;
+    }
+  }
+  return found;
+}
+
+export function detectPaper(image) {
+  const { width, height, data } = image;
+  const scores = new Float32Array(width);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      if (data[i+3] > 127 && data[i]+data[i+1]+data[i+2] >= 360) scores[x]++;
+    }
+  }
+  return bands(scores.map(v => v / height));
+}

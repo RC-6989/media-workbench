@@ -1,8 +1,8 @@
-import { costs, solve } from "./seams.js";
+import { costs, solve, detectPaper } from "./seams.js";
 export function strip(root) {
-  root.innerHTML = `<div class="panel"><b>Choose one image of touching strips or 2–15 separate images.</b><p>Use upright vertical strips, cropped to the same height. For a single scan, remove gaps and use equal widths. Cross-cut scraps and mixed pages are unsupported.</p>
+  root.innerHTML = `<div class="panel"><b>Choose one image of touching strips or 2–15 separate images.</b><p>Use upright vertical strips, cropped to the same height. For equal widths, crop out gaps. For uneven widths, scan upright light strips on a dark surface with gaps between them. Cross-cut scraps and mixed pages are unsupported.</p>
 <div class="row"><input aria-label="Strip images" type=file multiple accept="image/*"><button id=sample>Try sample</button></div></div>
-<div class=row><label>Strips in scan <input id=count type=number min=2 max=15 value=8></label><button id=solve class=primary>Match edges</button><button id=reset>Reset order</button></div>
+<div class=row><label>Strips in scan <input id=count type=number min=2 max=15 value=8></label><button id=detect disabled>Detect separate strips</button><button id=solve class=primary>Match edges</button><button id=reset>Reset order</button></div>
 <p role=status></p><canvas></canvas><div class=row id=order></div>
 <p>Select two numbered pieces to swap them. Similar edges can produce ties, especially on blank paper.</p>
 <div class=row><button id=save class=primary>Download PNG</button><button id=csv>Export seams CSV</button></div>`;
@@ -52,8 +52,8 @@ export function strip(root) {
       mean.toFixed(2) +
       " / 255 (lower is closer)";
   }
-  function prepare(files) {
-    let n = files.length === 1 ? Number(count.value) : files.length;
+  function prepare(files, spans) {
+    let n = spans?.length ?? (files.length === 1 ? Number(count.value) : files.length);
     if (!Number.isInteger(n) || n < 2 || n > 15)
       throw Error("Choose 2–15 strips.");
     let h = Math.min(2400, ...files.map((f) => f.height)),
@@ -66,6 +66,7 @@ export function strip(root) {
         p = document.createElement("canvas");
       let a = one ? Math.round((i * f.width) / n) : 0,
         b = one ? Math.round(((i + 1) * f.width) / n) : f.width;
+      if (spans) [a,b] = spans[i];
       if (b <= a) throw Error("Image is too narrow.");
       p.width = Math.max(1, Math.round(((b - a) * h) / f.height));
       p.height = h;
@@ -80,10 +81,27 @@ export function strip(root) {
     if (sample) parts = [4, 1, 6, 3, 7, 0, 2, 5].map((i) => parts[i]);
     cost = costs(parts);
     original = files;
+    $("#detect").disabled = sample || files.length > 1;
     count.disabled = sample || files.length > 1;
     count.value = n;
     $("#reset").onclick();
   }
+  $("#detect").onclick = () => {
+    const img = original[0];
+    const scan = document.createElement("canvas");
+    scan.width = Math.min(6000, img.width);
+    scan.height = Math.min(256, img.height);
+    const c = scan.getContext("2d");
+    c.drawImage(img, 0, 0, scan.width, scan.height);
+    const spans = detectPaper(c.getImageData(0, 0, scan.width, scan.height));
+    if (spans.length < 2 || spans.length > 15) {
+      status.textContent = "Found " + spans.length + " strips. Use 2–15 light strips with dark gaps. Previous result retained.";
+      return;
+    }
+    prepare(original, spans.map(pair => pair.map(x => Math.round(x * img.width / scan.width))));
+    $("#solve").click();
+    status.textContent = "Detected " + spans.length + " strips · " + status.textContent;
+  };
   $("#reset").onclick = () => {
     selected = -1;
     order = parts.map((_, i) => i);

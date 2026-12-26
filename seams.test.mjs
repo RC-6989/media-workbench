@@ -39,3 +39,11 @@ test("matches exhaustive search on asymmetric seams", () => {
   }
 });
 test("limits exponential work", () => assert.throws(() => solve(Array(16))));
+
+import { bands, detectPaper } from "./dist/seams.js";
+test("finds irregular strips, including edge strips, and ignores dust", () => {
+  assert.deepEqual(bands([1,1,1,1,0,1,0,1,1,1,1,1]), [[0,4],[7,12]]);
+  const data = new Uint8ClampedArray(12*4*3).fill(255);
+  for (const i of [4,5,16,17,28,29,2]) data.fill(0,i*4,i*4+4);
+  assert.deepEqual(detectPaper({width:12,height:3,data}), [[0,4],[6,12]]);
+});
