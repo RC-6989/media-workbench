@@ -511,6 +511,11 @@ export function pen(id, root) {
       $("tol").value = 64;
       $("limit").textContent = "64";
       setup(640, 360, 3);
+      if(!seed){
+        const a={x:96+50*.67+160*Math.sin(.54), y:151+($("shape").value==="hello"?222:180)*.5-160*Math.cos(.54)};
+        if($("shape").value==="spiral")a.x+=270*.67;
+        setSeed(a,{x:a.x-101*Math.sin(.54),y:a.y+101*Math.cos(.54)},16);
+      }
       run();
       return;
     }

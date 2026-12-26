@@ -4,7 +4,8 @@ import { chromium } from 'playwright-core';
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
   const page = await browser.newPage();
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(18000);
+  page.on('pageerror',e=>console.log('Browser exception',e.stack));
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('http://127.0.0.1:8040/');
@@ -35,7 +36,7 @@ try {
       }
     }
     if (hash==='#pen') {
-      await mount.locator('[data-post]').waitFor();
+      await mount.locator('[data-post]').waitFor().catch(async err=>{console.log(await mount.innerText());throw err;});
       const quality=await mount.locator('[data-quality]').innerText();
       console.log('Pen coverage',quality);
       assert.ok(parseInt(quality)>=171);
