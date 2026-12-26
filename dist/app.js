@@ -28,7 +28,7 @@ const tools = [
   [
     "pen",
     "Pen motion tracer",
-    "Turn a video of a marked pen into editable handwriting strokes.",
+    "Trace the motion of a visible pen barrel, even when the tip is hidden.",
     "Video",
   ],
   [
@@ -67,12 +67,8 @@ const tools = [
     "Highlight what changed between two versions of an image.",
     "Images",
   ],
-  [
-    "audio",
-    "Audio activity",
-    "Find sound and silence in a recording and export timestamps.",
-    "Audio",
-  ],
+  ["hum","Grid hum analyzer","Measure tiny shifts in electrical hum and compare them with a reference recording.","Audio"],
+  ["room","Room acoustics","Estimate reverberation from a clap and compare two spaces.","Audio"],
   [
     "scan",
     "Document scanner",
@@ -103,12 +99,7 @@ const tools = [
     "Sample pixels and extract the dominant colors in a photo.",
     "Images",
   ],
-  [
-    "trim",
-    "Audio trimmer",
-    "Cut a recording to length, normalize the volume and save a WAV.",
-    "Audio",
-  ],
+  ["stereo","Stereo delay","See which channel leads and spot shifts in timing or polarity.","Audio"],
   [
     "resize",
     "Batch converter",
@@ -167,7 +158,7 @@ function grid(favorites) {
 async function render() {
   cleanup?.();
   cleanup = null;
-  let id = location.hash.slice(1) || "tools",
+  let id = ({"audio":"hum","trim":"stereo"})[location.hash.slice(1)] || location.hash.slice(1) || "tools",
     tool = tools.find((t) => t[0] === id),
     favorites = id === "saved";
   $("#tabs").innerHTML = ["Tools", "Saved", "Research"]
@@ -183,13 +174,13 @@ async function render() {
         ? "Saved tools"
         : id === "research"
           ? "Research"
-          : "Vision toolkit")) + " · Media Workbench";
+          : "Media toolkit")) + " · Media Workbench";
   if (tool) {
-    main.innerHTML = `<section id=work><div class="crumb"><a href="#tools">All tools</a><span>/</span>${icon(tool[3])}${tool[3]}</div><div class="banner"><div><h1>${tool[1]}</h1><p>${tool[2]}</p></div><canvas aria-hidden="true" width="900" height="450"></canvas></div><section id=mount></section><div class="foot">${icon("shield")} Files stay in this browser. Download your work before switching tools.</div></section>`;
+    main.innerHTML = `<section id=work><div class="crumb"><a href="#tools">All tools</a><span>/</span>${icon(tool[3])}${tool[3]}</div><div class="banner"><div><h1>${tool[1]}</h1><p>${tool[2]}</p></div><canvas aria-hidden="true" width="900" height="450"></canvas></div><section id=mount data-tool="${id}"></section><div class="foot">${icon("shield")} Files stay in this browser. Download your work before switching tools.</div></section>`;
     paint($(".banner canvas"), id);
     const root = $("#mount"),
       mod =
-        id === "pen"
+        tool[3]==="Audio" ? "labs" : id === "pen"
           ? "pen"
           : ["light", "finish", "clean", "cuts"].includes(id)
             ? "temporal"
@@ -220,7 +211,7 @@ async function render() {
       .join("");
     return;
   }
-  main.innerHTML = `<div class=heading><div><h1>${favorites ? "Saved tools" : "Vision toolkit"}</h1><p>${favorites ? "Your bookmarks in this browser." : "Analyze images, documents, video and audio in your browser."}</p></div><label class=search>${icon("search")}<input aria-label="Search tools" type=search placeholder="Search tools"><kbd>/</kbd></label></div><div class=filters></div><section id=grid></section>`;
+  main.innerHTML = `<div class=heading><div><h1>${favorites ? "Saved tools" : "Media toolkit"}</h1><p>${favorites ? "Your bookmarks in this browser." : "Explore motion, sound, images and documents. Your files stay on your device."}</p></div><label class=search>${icon("search")}<input aria-label="Search tools" type=search placeholder="Search tools"><kbd>/</kbd></label></div><div class=filters></div><section id=grid></section>`;
   const input = $(".search input");
   input.value = query;
   input.oninput = () => {

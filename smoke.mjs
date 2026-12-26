@@ -10,7 +10,7 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('http://127.0.0.1:8040/');
   const links = await page.locator('.card a').evaluateAll(a => a.map(el => el.hash));
-  assert.equal(links.length, 17);
+  assert.equal(links.length, 18);
   for (const hash of links) {
     console.log('Checking', hash);
     await page.locator('.card a[href="'+hash+'"]').click();
@@ -42,7 +42,7 @@ try {
       assert.ok(parseInt(quality)>=171);
     }
     const save = hash === '#resize' ? mount.locator('a[download]').first() :
-      mount.getByRole('button',{name:/Download (PNG|SVG|WAV|CSS)/}).first();
+      mount.getByRole('button',{name:/Download (PNG|SVG|WAV|CSS|CSV)/}).first();
     const [download] = await Promise.all([page.waitForEvent('download'), save.click()]);
     assert.equal(await download.failure(),null);
     const stream = await download.createReadStream();
@@ -59,7 +59,7 @@ try {
     const live = await browser.newPage();
     await live.goto('https://media-workbench-rust.vercel.app/');
     await live.locator('.card').first().waitFor();
-    assert.equal(await live.locator('.card').count(),17);
+    assert.equal(await live.locator('.card').count(),18);
     await live.locator('a[href="#pen"]').click();
     await live.locator('[data-demo]').waitFor();
     assert.equal(live.url(), 'https://media-workbench-rust.vercel.app/#pen');

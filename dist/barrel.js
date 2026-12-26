@@ -47,9 +47,13 @@ export function suggest(gray,w,h) {
       const length=hi-lo, diameter=Math.sqrt(12*variance/n);
       const fill=n/(diameter*length);
       if (length<minimum || diameter<3 || diameter>length*.32 || fill<.64 ||
-          !Number.isFinite(fill) || length>Math.hypot(w,h)*.87) continue;
+          !Number.isFinite(fill) || length>Math.max(w,h)*.84) continue;
       const score=length*Math.min(diameter,14)**.5*Math.min(1,fill)**2;
       if(score<=high)continue;
+      // Reject ruled bands and frame borders, even if they have a strong
+      // aspect ratio. A cap on at least one side must be inside the frame.
+      const margin=t=>Math.min(sx+t*u,sy+t*v,w-1-sx-t*u,h-1-sy-t*v);
+      if(Math.max(margin(lo),margin(hi))<3)continue;
       const at=t=>({x:sx+u*t,y:sy+v*t});
       const [start,end]=v<0?[hi,lo]:[lo,hi];
       // The grip usually obscures the lower end. Stop short of the hand.

@@ -18,7 +18,7 @@ export async function paint(canvas, id) {
     motion: "#ffe5cc",
     ink: "#dcd7fe",
     diff: "#ccf1e6",
-    audio: "#dbdcff",
+    hum: "#e0dbff", room:"#d3eee8", stereo:"#d6e7ff",
     scan: "#fbe6c5",
     track: "#d6e9ff",
     redact: "#fddddd",
@@ -299,7 +299,19 @@ export async function paint(canvas, id) {
       }
       c.restore();
     }
-  } else if (id === "audio" || id === "trim") {
+  } else if(id==="room"){
+    for(let j=0;j<7;j++){
+      c.beginPath();c.ellipse(300,153,35+j*31,20+j*15,-.15,0,Math.PI*2);
+      c.strokeStyle="rgba(12,115,99,"+(1-j*.125)+")";c.lineWidth=4;c.stroke();
+    }
+    circle(300,153,17,"#0e665d");circle(300,153,8,"white");
+  } else if(id==="stereo"){
+    for(let k=0;k<2;k++)for(let j=0;j<110;j++){
+      const v=3+Math.abs(Math.sin(j*.096-k*.85)**3)*49*(.65+.35*Math.cos(j*4));
+      box(76+4*j,90+k*120-v,2.6,2*v,k?"#7044ec":"#1363d9");
+    }
+    line([[272,30],[272,270]],"#277cec",2);line([[308,30],[308,270]],"#6741da",2);
+  } else if(id==="hum"){
     box(197, 30, 190, 240, "#5559fe20");
     for (let i = 0; i < 115; i++) {
       let x = i * 4 + 72,
