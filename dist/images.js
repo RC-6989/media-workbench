@@ -190,7 +190,16 @@ async function decode(file, limit = 4096, white = true) {
       ctx.fillRect(0, 0, c.width, c.height);
     }
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bitmap, 0, 0, c.width, c.height);
+    // Low-pass in stages when reducing very large originals to thumbnails.
+    let source=bitmap;
+    while(source.width>2*c.width && source.height>2*c.height && source.width*source.height<=48e6){
+      const smaller=canvas(Math.round(source.width/2),Math.round(source.height/2));
+      const stage=smaller.getContext("2d");
+      stage.imageSmoothingQuality="high";
+      stage.drawImage(source,0,0,smaller.width,smaller.height);
+      source=smaller;
+    }
+    ctx.drawImage(source, 0, 0, c.width, c.height);
     return [c, ratio < 1, bitmap.width, bitmap.height];
   } finally {
     bitmap.close();
@@ -275,12 +284,17 @@ export function images(id, root) {
       <div data-info style="overflow-wrap:anywhere;margin-top:8px;font-size:.9rem"></div>
     </div>
     <p role="status"></p>
-    <div data-tools hidden>
-      <div class="row" data-controls style="margin-bottom:16px"></div>
-      <div data-note style="margin-bottom:10px"></div>
-      <canvas style="display:block;max-height:60vh;width:auto;max-width:100%;margin:auto"></canvas>
-      <div class="row" data-results style="margin:14px 0;overflow-wrap:anywhere"></div>
-      <div class="row" data-actions></div>
+    <div data-tools hidden class="img-layout ${batch?"is-batch":""}">
+      <div class="img-stage">
+        <canvas style="display:block;max-height:58vh;width:auto;max-width:100%;margin:auto"></canvas>
+        <div class="row" data-results style="margin:14px 0;overflow-wrap:anywhere"></div>
+      </div>
+      <div class="img-adjust">
+        <h3>${({scan:"Page settings",redact:"Redactions",ink:"Ink adjustments",diff:"Comparison",resize:"Output settings",palette:"Color palette"})[id]}</h3>
+        <div class="row" data-controls></div>
+        <div class="hint" data-note></div>
+        <div class="row" data-actions></div>
+      </div>
     </div>`;
   const $ = (s) => root.querySelector(s);
   const fileInput = $("[type=file]"),
@@ -420,7 +434,16 @@ export function images(id, root) {
         },
       );
       b.style.borderTop = "32px solid " + s.hex;
-      b.title = "Copy hex color";
+      const rgb=s.hex.match(/[0-9a-f]{2}/ig).map(h=>parseInt(h,16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+      const light=rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
+      const contrast=Math.max(1.05/(light+.05),(light+.05)/.05);
+      s.text=light>.17913?"#000000":"#FFFFFF";
+      s.contrast=+contrast.toFixed(2);
+      b.title="Copy "+s.hex;
+      b.style.flexDirection="column";
+      const sub=document.createElement("span");
+      sub.textContent=(s.text==="#000000"?"Black":"White")+" text · "+s.contrast+":1";
+      b.append(sub);
     }
   }
   function paint() {
@@ -430,6 +453,8 @@ export function images(id, root) {
       const pad = +padding.value;
       for (const [x,y,w,h] of boxes) ctx.fillRect(Math.floor(x)-pad, Math.floor(y)-pad, Math.ceil(w)+2*pad+1, Math.ceil(h)+2*pad+1);
       undo.disabled = !boxes.length;
+      redo.disabled = !undone.length;
+      results.textContent = boxes.length ? boxes.length+" covered regions · Check the edges before sharing." : "Drag across the image to cover a region.";
       save.disabled = !boxes.length;
       return;
     }
@@ -510,6 +535,7 @@ export function images(id, root) {
         points[active] = [x, y];
         paint();
       } else {
+        undone=[];
         start = [x, y];
         boxes.push([Math.floor(x), Math.floor(y), 1, 1]);
         paint();
@@ -588,12 +614,22 @@ export function images(id, root) {
       if (key === generation) run.disabled = false;
     }
   }
-  let adjust, padding, softFilter, level, soft, tint, context, mode, quality, edit, run, undo, save;
+  let redo, undone=[], adjust, padding, softFilter, level, soft, tint, context, mode, quality, edit, run, undo, save;
   if (id === "ink") {
     adjust = field("Paper", ["Original", "Correct shadows"], "Original", render);
     level = field("Cutoff", [1, 255], 180, render);
     soft = field("Softness", [1, 150], 42, render);
     tint = field("Ink", ["Original", "Black", "Blue"], "Original", render);
+    button(controls,"Auto contrast",()=>{
+      const data=pixels(original);
+      if(adjust.value==="Correct shadows")correctPaper(data);
+      level.value=inkLevel(data.data);
+      level.oninput();
+    });
+    const backdrop=field("Backdrop",["Checkerboard","White","Dark"],"Checkerboard",()=>{
+      view.style.background=backdrop.value==="Dark"?"#26262b":backdrop.value==="White"?"white":"repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/20px 20px";
+    });
+    $("[data-note]").textContent="The preview backdrop stays out of the transparent PNG.";
     view.style.background =
       "repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/20px 20px";
   } else if (pair) {
@@ -608,6 +644,14 @@ export function images(id, root) {
     button(controls, "First", () => draw());
     button(controls, "Second", () => draw(other));
     button(controls, "Difference", render);
+    const wipe=field("Split view (%)",[0,100],50,()=>{
+      draw();
+      const cut=Math.round(view.width*Number(wipe.value)/100);
+      if(cut<view.width)ctx.drawImage(other,cut,0,view.width-cut,view.height,cut,0,view.width-cut,view.height);
+      ctx.fillStyle="#0071e3";
+      ctx.fillRect(cut,0,Math.max(1,view.width/330),view.height);
+    });
+    $("[data-note]").textContent="Slide to compare the originals. PNG export always saves the difference map.";
   } else if (id === "palette") {
     level = field("Colors", [2, 20], 6, swatches);
     button(
@@ -653,15 +697,22 @@ export function images(id, root) {
       if (output) scan();
     });
     level.disabled = true;
+    button(controls,"Find page",()=>{
+      const found=paperQuad(pixels(original));
+      if(!found)throw Error("No clear page boundary. Adjust the four blue corners by hand.");
+      points=found;editScan();
+    });
     button(controls, "Preview scan", scan, true);
     edit = button(controls, "Edit corners", editScan);
   } else if (id === "redact") {
     padding = field("Safety margin (px)", [0, 50], 4, paint);
     undo = button(controls, "Undo box", () => {
-      boxes.pop();
+      undone.push(boxes.pop());
       paint();
     });
+    redo = button(controls,"Redo box",()=>{boxes.push(undone.pop());paint();});
     button(controls, "Clear boxes", () => {
+      undone.push(...boxes.slice().reverse());
       boxes = [];
       paint();
     });
@@ -683,7 +734,7 @@ export function images(id, root) {
     tools.hidden = true;
     status.textContent = "Reading images…";
     info.textContent = "";
-    boxes = [];
+    boxes = []; undone=[];
     start = null;
     active = -1;
     output = false;
@@ -750,7 +801,7 @@ export function images(id, root) {
       if (id === "palette") swatches();
       if (id === "redact") paint();
       if (id === "scan") {
-        points = sample
+        points = paperQuad(pixels(original)) ?? (sample
           ? [
               [126, 37],
               [946, 103],
@@ -762,7 +813,7 @@ export function images(id, root) {
               [0.9, 0.1],
               [0.9, 0.9],
               [0.1, 0.9],
-            ].map(([x, y]) => [x * original.width, y * original.height]);
+            ].map(([x, y]) => [x * original.width, y * original.height]));
         editScan();
       }
     } catch (e) {
@@ -892,4 +943,56 @@ export function smoothImage({data,width:w,height:h}) {
       data[i]=(4*original[i]+original[i-4]+original[i+4]+original[i-4*w]+original[i+4*w])/8;
     }
   }
+}
+
+// Otsu separation with a small soft edge for anti-aliased writing.
+export function inkLevel(p){
+  const hist=new Uint32Array(256);
+  let total=0, n=0;
+  for(let i=0;i<p.length;i+=4)if(p[i+3]>128){
+    const v=Math.round(gray(p,i));hist[v]++;total+=v;n++;
+  }
+  let score=0,threshold=180,count=0,sum=0;
+  for(let i=0;i<255;i++){
+    count+=hist[i];sum+=hist[i]*i;
+    if(!count||count===n)continue;
+    const a=sum/count,b=(total-sum)/(n-count);
+    const separation=count*(n-count)*(a-b)**2;
+    if(separation>score){score=separation;threshold=Math.round(.4*a+.6*b);}
+  }
+  return threshold;
+}
+
+// Segment light paper at thumbnail scale. Use only the largest connected
+// component, and fall back to manual corners for cropped or low-contrast pages.
+export function paperQuad({data,width:w,height:h}){
+  const stride=Math.max(1,Math.ceil(Math.max(w,h)/520));
+  const W=Math.ceil(w/stride),H=Math.ceil(h/stride);
+  const mask=new Uint8Array(W*H),queue=new Int32Array(W*H);
+  const threshold=Math.max(112,inkLevel(data));
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)mask[y*W+x]=gray(data,4*stride*(y*w+x))>threshold;
+  let best=W*H*.14,quad=null;
+  for(let i=0;i<mask.length;i++){
+    if(!mask[i])continue;
+    mask[i]=0;queue[0]=i;
+    const ext=[Infinity,Infinity,Infinity,Infinity],corners=[];
+    let size=1;
+    for(let k=0;k<size;k++){
+      const j=queue[k], x=j%W,y=(j/W)|0;
+      const scores=[x+y,y-x,-x-y,x-y];
+      for(let q=0;q<4;q++)if(scores[q]<ext[q]){
+        ext[q]=scores[q];corners[q]=[x*stride,y*stride];
+      }
+      if(x&&mask[j-1]){mask[j-1]=0;queue[size++]=j-1;}
+      if(x<W-1&&mask[j+1]){mask[j+1]=0;queue[size++]=j+1;}
+      if(mask[j-W]){mask[j-W]=0;queue[size++]=j-W;}
+      if(mask[j+W]){mask[j+W]=0;queue[size++]=j+W;}
+    }
+    if(size<best||size>W*H*.97)continue;
+    if(corners.some(([x,y])=>x<1||y<1||x>=w-stride||y>=h-stride))continue;
+    const area=corners.reduce((v,[x,y],k)=>v+x*corners[(k+1)%4][1]-y*corners[(k+1)%4][0],0)/2;
+    if(area<.13*w*h || size*stride*stride<.45*area)continue;
+    best=size;quad=corners;
+  }
+  return quad;
 }

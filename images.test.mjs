@@ -127,3 +127,14 @@ test("paper correction preserves dark strokes and smoothing reduces isolated noi
   assert.equal(data[16],128);
   assert.equal(data[19],150);
 });
+
+import {paperQuad,inkLevel} from './dist/images.js';
+test("find paper boundaries without a fixture-specific crop",()=>{
+  const data=new Uint8ClampedArray(80*60*4).fill(255);
+  for(let y=0;y<60;y++)for(let x=0;x<80;x++)if(x<6||x>68||y<5||y>50)
+    data.fill(32,(y*80+x)*4,(y*80+x)*4+3);
+  assert.deepEqual(paperQuad({data,width:80,height:60}),[[6,5],[68,5],[68,50],[6,50]]);
+  assert.equal(inkLevel(data),166);
+  data.fill(240);
+  assert.equal(paperQuad({data,width:80,height:60}),null);
+});

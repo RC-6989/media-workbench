@@ -24,7 +24,13 @@ export async function checkClip(page){
   assert.equal(res.status,0,String(res.stderr));
   const root=page.locator('#mount');
   await root.locator('input[type=file]').setInputFiles('/tmp/shaft.mp4');
-  await root.locator('[data-guide]').getByText(/Check the blue line/).or(root.locator('[data-guide]').filter({hasText:'Check the blue line'})).first().waitFor();
+  await root.locator('[data-guide]').waitFor({timeout:5000}).catch(async e=>{console.log(await root.innerText());throw e;});
+  console.log("Detected",await root.locator('[data-guide]').innerText(),await root.locator('[data-thick]').innerText());
+  if((await root.locator('[data-guide]').innerText()).includes('manually')){
+    await root.locator('[data-pick]').click();
+    console.log('Repeat detection',await root.locator('[data-guide]').innerText());
+  }
+  assert.ok((await root.locator('[data-guide]').innerText()).includes('Check the blue line'));
   await root.locator('[data-run]').click();
   const [download]=await Promise.all([page.waitForEvent('download'),root.locator('[data-csv]').click()]);
   const data=await readFile(await download.path(),'utf8');

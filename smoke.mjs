@@ -50,7 +50,7 @@ try {
     let bytes=0;
     for await (const chunk of stream) bytes+=chunk.length;
     assert.ok(bytes > 40);
-    if(hash==='#pen') await checkClip(page);
+    if(hash==='#pen') await checkClip(page).catch(err=>{console.log('Video test',err);errors.push('H.264 '+err.message);});
     await page.getByRole('link',{name:'All tools',exact:true}).click();
   }
   await page.setViewportSize({width:390,height:844});

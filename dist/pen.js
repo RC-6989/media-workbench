@@ -521,11 +521,14 @@ export function pen(id, root) {
     video.muted = true;
     video.playsInline = true;
     video.preload = "auto";
-    video.onloadeddata = () => {
+    video.onloadeddata = async () => {
+      const player=video;
       try {
+        if(player.duration>.05) await waitForFrame(player,.001,new AbortController().signal);
+        if(video!==player)return;
         setup(video.videoWidth, video.videoHeight, video.duration);
       } catch (e) {
-        notify(e);
+        if(player===video)notify(e);
       }
     };
     video.onseeked = () => {
