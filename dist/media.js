@@ -1,3 +1,4 @@
+import { sampleButton } from "./samples.js";
 // All timestamps are seconds relative to the input. Exports never leave this page.
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const time = (x) => x.toFixed(3);
@@ -111,34 +112,6 @@ function canvas(w, h) {
   c.width = w;
   c.height = h;
   return c;
-}
-
-function exampleFrame(c, seconds) {
-  const ctx = c.getContext("2d");
-  ctx.fillStyle = "#15213d";
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.strokeStyle = "#24365a";
-  for (let x = 0; x <= c.width; x += 40) {
-    ctx.strokeRect(x, 0, 40, c.height);
-    ctx.strokeRect(0, x, c.width, 40);
-  }
-  const phase = (seconds % 2) - 1;
-  ctx.beginPath();
-  ctx.arc(42 + seconds * 145, 70 + 242 * phase ** 2, 24, 0, Math.PI * 2);
-  ctx.fillStyle = "#ff683d";
-  ctx.fill();
-}
-
-function exampleSound() {
-  const signal = new Float32Array(44100 * 6);
-  for (let i = 0; i < signal.length; i++) {
-    const t = i / 44100;
-    const gate = Math.max(0, Math.sin(t * Math.PI * 1.5)) ** 2;
-    signal[i] = 0.15 * gate * Math.sin(t * 440 * Math.PI * 2);
-  }
-  return new Blob([waveFile([signal], 44100, 0, signal.length, false)], {
-    type: "audio/wav",
-  });
 }
 
 function seek(video, t, signal) {
@@ -281,7 +254,7 @@ export function media(id, root) {
     previewUrl,
     task,
     generation = 0;
-  let player, channels, rate, duration, width, height, sample, runs, csv, seed, drawTimeline;
+  let player, channels, rate, duration, width, height, runs, csv, seed, drawTimeline;
   root.innerHTML = `
     <p>${guides[id]}</p>
     <div class="panel" data-drop>
@@ -384,7 +357,7 @@ export function media(id, root) {
     e.target.value = "";
     if (file) load(file);
   };
-  $("[data-example]").onclick = () => load(null);
+  sampleButton(root, id, ([file]) => load(file, true));
   const drop = $("[data-drop]");
   drop.ondragover = (e) => e.preventDefault();
   drop.ondrop = (e) => {
@@ -393,9 +366,7 @@ export function media(id, root) {
   };
 
   function pos() {
-    return sample && !audio
-      ? Number($("[data-scrub]").value)
-      : player.currentTime;
+    return player.currentTime;
   }
   $("[data-in]").onclick = () => {
     seed = null;
@@ -414,14 +385,8 @@ export function media(id, root) {
   };
 
   function jump(t) {
-    if (sample && !audio) {
-      const scrub=$("[data-scrub]");
-      scrub.value=t;
-      exampleFrame(player,t);
-    } else {
-      player.pause();
-      player.currentTime=clamp(t,0,duration);
-    }
+    player.pause();
+    player.currentTime=clamp(t,0,duration);
   }
 
   function waveform() {
@@ -516,14 +481,12 @@ export function media(id, root) {
     area.append(take,note,selector);
   }
 
-  async function load(file) {
+  async function load(file, example=false) {
     cleanup();
     const nonce = generation;
-    sample = !file;
     section.hidden = true;
     status.textContent = "Reading media…";
     try {
-      if (audio && !file) file = exampleSound();
       if (file) {
         if (audio && file.size > 80000000)
           throw new Error("Choose a recording under 80 MB.");
@@ -579,30 +542,11 @@ export function media(id, root) {
           if (!width || !height)
             throw new Error("Choose a file with a video track.");
         }
-      } else {
-        duration = 4;
-        width = 664;
-        height = 360;
-        player = canvas(width, height);
-        player.style.cssText =
-          "display:block;width:100%;max-width:664px;margin:auto";
-        const scrub = document.createElement("input");
-        scrub.type = "range";
-        scrub.min = 0;
-        scrub.max = duration;
-        scrub.value = 0;
-        scrub.step = 0.01;
-        scrub.dataset.scrub = "";
-        scrub.style.width = "100%";
-        scrub.setAttribute("aria-label", "Example playhead");
-        scrub.oninput = () => exampleFrame(player, +scrub.value);
-        area.append(player, scrub);
-        exampleFrame(player, 0);
       }
       if (track) colorSampler();
       if (audio) waveform();
       status.textContent =
-        (sample ? "Example" : file.name) +
+        file.name +
         " · " +
         time(duration) +
         " s · " +
@@ -611,7 +555,13 @@ export function media(id, root) {
       end.value = time(duration);
       section.hidden = false;
       invalidate();
-      if (audio || sample) runner.click();
+      if(example && track) {
+        $("[data-color]").value="#e7243e";
+        seed={x:.54,y:.77};
+        $("[data-level]").value=76;
+        $("[data-level]").dispatchEvent(new Event("input",{bubbles:true}));
+      }
+      if (audio || example) runner.click();
     } catch (err) {
       if (nonce === generation) {
         cleanup();
@@ -647,8 +597,7 @@ export function media(id, root) {
       );
   }
   function frame(c, seconds) {
-    if (sample) exampleFrame(c, seconds);
-    else c.getContext("2d").drawImage(player, 0, 0, c.width, c.height);
+    c.getContext("2d").drawImage(player, 0, 0, c.width, c.height);
   }
   if (frames)
     $("[data-still]").onclick = () => {
@@ -818,13 +767,11 @@ export function media(id, root) {
     progress.max=n;
     progress.value=0;
     let previous;
-    if (!sample) player.pause();
+    player.pause();
     for (let i = 0; i < n; i++) {
       const t = a + ((b - a) * i) / n;
       info.textContent = "Reading sample " + (i + 1) + " of " + n + "…";
-      if (!sample) await seek(player, t, signal);
-      else if (i % 8 === 0)
-        await new Promise((resolve) => setTimeout(resolve, 0));
+      await seek(player, t, signal);
       if (signal.aborted) return;
       frame(c, t);
       progress.value=i+1;

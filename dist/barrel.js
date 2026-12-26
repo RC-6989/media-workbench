@@ -85,7 +85,7 @@ function bilinear(gray,w,h,x,y) {
 
 // Template registration by weighted normalized cross-correlation. The cap
 // gets extra samples because a uniform cylinder is ambiguous along its axis.
-export function followBarrel(initial,w,h,a,b,diameter=12) {
+export function followBarrel(initial,w,h,a,b,diameter=12,centered=false) {
   const length=Math.hypot(a.x-b.x,a.y-b.y);
   if (length<18) throw Error("Choose points at least 18 pixels apart on the same pen.");
   const initialAngle=Math.atan2(b.y-a.y,b.x-a.x);
@@ -103,7 +103,7 @@ export function followBarrel(initial,w,h,a,b,diameter=12) {
       const across=diameter*1.8*(k/(cols-1)-.5);
       append(length*(j/(rows-1)-.5),across);
     }
-    for(let j=-3;j<=3;j++)for(let k=-2;k<=2;k++){
+    if(!centered)for(let j=-3;j<=3;j++)for(let k=-2;k<=2;k++){
       append(-half+diameter*j*.18,diameter*k*.19);
     }
     const mean=points.reduce((s,p)=>s+p.value,0)/points.length;
@@ -127,7 +127,7 @@ export function followBarrel(initial,w,h,a,b,diameter=12) {
   }
   const fast=template(7,5), precise=template(23,11);
   let last=first, vx=0,vy=0,vr=0,lost=0;
-  const step=Math.min(5,Math.max(1.5,diameter*.32));
+  const step=centered?2.5:Math.min(5,Math.max(1.5,diameter*.32));
   const stride=Math.min(.1,Math.max(.017,step/half));
   const radius=Math.max(12,Math.min(32,Math.hypot(w,h)*.038));
   function pose(p){
@@ -185,5 +185,16 @@ export function followBarrel(initial,w,h,a,b,diameter=12) {
     vr=lost?0:.58*(best.r-last.r)+.42*vr;
     lost=0;last=best;
     return {pose:pose(best),score:best.score,reason:'tracked'};
+  };
+}
+
+// Rotation-invariant target center. The synthetic endpoints only specify
+// a square patch, so a tip, ferrule or textured grip can be tracked alone.
+export function followFeature(initial,w,h,p,size=32){
+  const side=Math.max(18,Math.min(80,size));
+  const follow=followBarrel(initial,w,h,{x:p.x-side/2,y:p.y},{x:p.x+side/2,y:p.y},side/1.8,true);
+  return gray=>{
+    const {pose,...match}=follow(gray);
+    return {...match,point:pose?{x:(pose.a.x+pose.b.x)/2,y:(pose.a.y+pose.b.y)/2}:null};
   };
 }

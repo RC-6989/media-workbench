@@ -1,3 +1,4 @@
+import { sampleButton } from "./samples.js";
 // Pixel operations have no DOM dependencies so the same code can run in Node tests.
 const clamp = (n, maximum = 255) => Math.max(0, Math.min(n, maximum));
 const gray = (p, i) => p[i] * 0.2126 + p[i + 1] * 0.7152 + p[i + 2] * 0.0722;
@@ -204,49 +205,6 @@ async function decode(file, limit = 4096, white = true) {
   } finally {
     bitmap.close();
   }
-}
-
-async function example(id, second) {
-  if (id === "ink") await document.fonts.load("110px Hand");
-  const c = canvas(1000, 620),
-    ctx = c.getContext("2d");
-  if (["palette", "resize", "diff"].includes(id)) {
-    const img = new Image();
-    img.src = "./lake.jpg";
-    await img.decode();
-    ctx.drawImage(img, 0, 0, 1000, 620);
-    if (second) {
-      ctx.fillStyle = "#ffba34";
-      ctx.beginPath();
-      ctx.arc(680, 120, 56, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else {
-    ctx.fillStyle = id === "ink" ? "#f8f7f1" : "#bac4d0";
-    ctx.fillRect(0, 0, 1000, 620);
-    ctx.translate(500, 310);
-    if (id === "scan") ctx.transform(1, 0.08, -0.15, 1, 0, 0);
-    ctx.fillStyle = "#f8f7f1";
-    ctx.fillRect(-410, -240, 820, 480);
-    ctx.fillStyle = "#133968";
-    ctx.font = "bold 58px Georgia";
-    if (id === "ink") {
-      ctx.font = "110px Hand, cursive";
-      ctx.fillText("Field notes", -275, 35);
-    } else {
-      ctx.fillText("Field notes", -340, -116);
-      ctx.font = "34px sans-serif";
-      [
-        "Station 8   /   Alpine survey",
-        "Researcher     Casey Morgan",
-        "Reference      PLX-2026-438",
-        "Elevation        2,460 m",
-      ].forEach((s, i) => ctx.fillText(s, -340, -40 + 62 * i));
-    }
-  }
-  return new File([await png(c)], second ? "revised.png" : "sample.png", {
-    type: "image/png",
-  });
 }
 
 const help = {
@@ -596,7 +554,11 @@ export function images(id, root) {
           " · " +
           Math.ceil(blob.size / 1024) +
           " KB";
-        a.style.cssText = "width:100%;text-decoration:underline";
+        const preview=new Image();
+        preview.src=a.href;
+        preview.alt="";
+        a.prepend(preview);
+        a.className="file-link";
         results.append(a);
       }
       if (batchFiles.length > 1)
@@ -761,6 +723,7 @@ export function images(id, root) {
         status.textContent =
           files.length + " selected. Choose your settings and convert.";
         tools.hidden = false;
+        if (sample) await convert();
         return;
       }
       const [first, scaled, w, h] = await decode(
@@ -797,18 +760,15 @@ export function images(id, root) {
       status.textContent = "";
       tools.hidden = false;
       draw();
+      if (sample && pair) { level.value=38;level.oninput(); }
       if (pair || id === "ink") render();
       if (id === "palette") swatches();
-      if (id === "redact") paint();
+      if (id === "redact") {
+        if (sample) boxes.push([128,312,542,81]);
+        paint();
+      }
       if (id === "scan") {
-        points = paperQuad(pixels(original)) ?? (sample
-          ? [
-              [126, 37],
-              [946, 103],
-              [874, 583],
-              [54, 517],
-            ]
-          : [
+        points = sample ? [[131,303],[650,255],[794,1096],[191,1160]] : (paperQuad(pixels(original)) ?? [
               [0.1, 0.1],
               [0.9, 0.1],
               [0.9, 0.9],
@@ -834,17 +794,7 @@ export function images(id, root) {
     load(Array.from(fileInput.files), second);
     fileInput.value = "";
   };
-  $("[data-example]").onclick = async () => {
-    const key = ++generation;
-    try {
-      const samples = await Promise.all(
-        (pair ? [false, true] : [false]).map((next) => example(id, next)),
-      );
-      if (key === generation) load(samples, false, true);
-    } catch (e) {
-      error(e);
-    }
-  };
+  sampleButton(root,id,list=>load(list, false, true));
   root.ondragover = (e) => e.preventDefault();
   root.ondrop = (e) => {
     e.preventDefault();

@@ -1,3 +1,4 @@
+import { sampleButton } from "./samples.js";
 import { canvas, seek, download } from "./media.js";
 
 // Channel-wise median over an odd stack. Reusing one scratch buffer avoids
@@ -160,55 +161,6 @@ const modes = {
   },
 };
 
-function sampleFrame(c, t, mode) {
-  const ctx = c.getContext("2d");
-  ctx.save();
-  ctx.scale(c.width / 720, c.height / 400);
-  const phase = mode === "cuts" ? Math.min(3, Math.floor(t / 2)) : 0;
-  ctx.fillStyle = ["#162749", "#e29a73", "#568eb0", "#493777"][phase];
-  ctx.fillRect(0, 0, 720, 400);
-  ctx.fillStyle = "#ffdf9a";
-  ctx.beginPath();
-  ctx.arc(540 - 90 * phase, 68, 32, 0, 2 * Math.PI);
-  ctx.fill();
-  for (let i = 0; i < 15; i++) {
-    const h = 100 + ((i * 43 + phase * 21) % 110);
-    ctx.fillStyle = ["#25385e", "#644558", "#33516c", "#251d42"][phase];
-    ctx.fillRect(i * 50, 285 - h, 47, h);
-    ctx.fillStyle = "#f6c378";
-    for (let y = 300 - h; y < 256; y += 18)
-      for (let x = 7; x < 42; x += 14) {
-        if ((x + y) % 3) ctx.fillRect(i * 50 + x, y, 6, 6);
-      }
-  }
-  ctx.fillStyle = "#0d1930";
-  ctx.fillRect(0, 285, 720, 115);
-  ctx.fillStyle = "#adbacc";
-  for (let x = 0; x < 720; x += 55) ctx.fillRect(x, 333, 30, 2);
-  for (let j = 0; j < 2; j++) {
-    const x = t * (j ? 118 : 95) - (mode === "clean" ? -40 : 80),
-      y = 270 + j * 65;
-    ctx.fillStyle = j ? "#ff735c" : "#47dcc1";
-    ctx.fillRect(x, y, 92, 25);
-    ctx.fillRect(x + 13, y - 17, 50, 17);
-    ctx.fillStyle = "#15233b";
-    ctx.fillRect(x + 18, y - 13, 40, 13);
-    for (const dx of [18, 72]) {
-      ctx.beginPath();
-      ctx.arc(x + dx, y + 24, 10, 0, Math.PI * 2);
-      ctx.fillStyle = "#03071b";
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x + dx, y + 24, 4, 0, Math.PI * 2);
-      ctx.fillStyle = "#bacce1";
-      ctx.fill();
-    }
-    ctx.fillStyle = "#fffaac";
-    ctx.fillRect(x + 83, y + 5, 11, 7);
-  }
-  ctx.restore();
-}
-
 function contactSheet(shots, w, h) {
   const cols = Math.ceil(Math.sqrt(shots.length));
   const out = canvas(cols * w, Math.ceil(shots.length / cols) * (h + 26));
@@ -306,8 +258,7 @@ export function temporal(id, root) {
     width,
     height,
     generation = 0,
-    line,
-    scrub;
+    line;
 
   function busy(state) {
     run.disabled = state;
@@ -343,11 +294,11 @@ export function temporal(id, root) {
     }
     if (url) URL.revokeObjectURL(url);
     source.replaceChildren();
-    video = line = scrub = url = null;
+    video = line = url = null;
   }
   stop.onclick = reset;
   $("[data-pick]").onclick = () => input.click();
-  $("[data-example]").onclick = () => load(null);
+  sampleButton(root, id, ([file]) => load(file, true));
   input.onchange = () => {
     const file = input.files[0];
     input.value = "";
@@ -359,19 +310,19 @@ export function temporal(id, root) {
     if (e.dataTransfer.files.length) load(e.dataTransfer.files[0]);
   };
   section.oninput = (e) => {
-    if (e.target !== scrub && e.target.closest(".temporal-layout") && e.target.matches("input, select")) reset();
+    if (e.target.closest(".temporal-layout") && e.target.matches("input, select")) reset();
   };
   function setRange(a, b) {
     start.value = a.toFixed(3);
     end.value = b.toFixed(3);
     reset();
   }
-  const position = () => (video ? video.currentTime : +scrub.value);
+  const position = () => video.currentTime;
   $("[data-in]").onclick = () => setRange(position(), +end.value);
   $("[data-out]").onclick = () => setRange(+start.value, position());
   $("[data-all]").onclick = () => setRange(0, duration);
 
-  async function load(file) {
+  async function load(file, example=false) {
     cleanup();
     const ticket = generation;
     status.textContent = "Reading video…";
@@ -413,25 +364,6 @@ export function temporal(id, root) {
           throw new Error(
             "Choose a video with a known duration and a playable video track.",
           );
-      } else {
-        duration = 8;
-        width = 720;
-        height = 400;
-        const example = canvas(width, height);
-        example.style.cssText =
-          "display:block;margin:0;max-width:100%;height:auto;max-height:none";
-        box.append(example);
-        scrub = document.createElement("input");
-        scrub.type = "range";
-        scrub.min = 0;
-        scrub.max = duration;
-        scrub.value = 3.8;
-        scrub.step = 0.01;
-        scrub.style.width = "100%";
-        scrub.setAttribute("aria-label", "Example playhead");
-        scrub.oninput = () => sampleFrame(example, +scrub.value, id);
-        source.append(scrub);
-        scrub.oninput();
       }
       if (finish) {
         line = document.createElement("span");
@@ -453,10 +385,9 @@ export function temporal(id, root) {
         line.onpointermove = (event) => {
           if (line.hasPointerCapture(event.pointerId)) place(event);
         };
-        if (!file) box.querySelector("canvas").onclick = place;
       }
       status.textContent =
-        (file ? file.name : "Example") +
+        file.name +
         " · " +
         duration.toFixed(3) +
         " s · " +
@@ -465,7 +396,12 @@ export function temporal(id, root) {
         height;
       section.hidden = false;
       setRange(0, duration);
-      if (!file) run.click();
+      if (example) {
+        if (id==="light") $("[data-floor]").value=62;
+        if (cuts) level.value=45;
+        reset();
+        run.click();
+      }
     } catch (err) {
       if (generation === ticket) {
         cleanup();
@@ -508,13 +444,8 @@ export function temporal(id, root) {
   }
 
   function jump(t) {
-    if (video) {
-      video.pause();
-      video.currentTime = t;
-    } else {
-      scrub.value = t;
-      scrub.oninput();
-    }
+    video.pause();
+    video.currentTime = t;
   }
 
   function review(scenes) {
@@ -625,11 +556,10 @@ export function temporal(id, root) {
       const t = a + (i * (b - a)) / n;
       progress.textContent = "Sampling " + (i + 1) + " of " + n + "…";
       $("[data-bar]").value = (i + 1) / n * (clean ? 0.7 : 1);
-      if (video) await seek(video, t, signal);
+      if (video) await seek(video, Math.min(t+.001,b-.0001), signal);
       if (i % 6 === 0) await wait();
       if (signal.aborted) return;
-      if (video) context.drawImage(video, 0, 0, w, h);
-      else sampleFrame(c, t, id);
+      context.drawImage(video, 0, 0, w, h);
       const pixels = context.getImageData(0, 0, w, h);
       if (i === 0 && !finish && !cuts) opening = pixels;
       if (clean) frames.push(pixels.data);
