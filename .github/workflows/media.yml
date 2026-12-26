@@ -1,0 +1,21 @@
+name: Prepare sample media
+on:
+  push:
+    branches: [feature/field-samples]
+    paths: [prepare.py, .github/workflows/media.yml]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-pil
+          /usr/bin/python3 prepare.py
