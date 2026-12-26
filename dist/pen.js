@@ -1,4 +1,4 @@
-import {analyse,layout,readTrack} from "./review.js";
+import {analyse,layout,readTrack,pageMapping} from "./review.js";
 import { sampleButton } from "./samples.js";
 import {luminance, suggest, tip, followBarrel, followFeature} from "./barrel.js";
 // One flood-fill queue per run. Measuring separate components avoids drawing
@@ -188,6 +188,7 @@ export function pen(id, root) {
         <div>
           <h3>Source video</h3>
           <div class="pen-view"><canvas aria-label="Source video. Select the back end, then the grip." data-source></canvas></div>
+          <p role=status data-mapping></p>
           <div class="row playback"><button data-play>Play</button><input aria-label="Source time" type=range data-time min="0" step=".001" value=0><output data-second></output></div>
         </div>
         <div>
@@ -232,6 +233,12 @@ export function pen(id, root) {
             <button data-erase aria-pressed="false">Erase strokes</button>
             <button data-undo disabled>Undo edit</button>
           </div>
+          <details class="plane">
+            <summary>Correct an angled view</summary>
+            <p>For a fixed camera, mark a rectangle on the writing surface, such as the page itself. Use the writer’s left and right. The rectangle should surround the writing.</p>
+            <div class=row><label>Width ÷ height <input data-ratio type=number min=".1" max="10" step=".01" value=".77"></label>
+            <button data-map>Mark corners</button><button data-unmap disabled>Clear corners</button></div>
+          </details>
           <div class="trace-sliders">
             <label>Rotation <input data-angle type=range min=-180 max=180 step=1 value=0><output data-degrees></output></label>
             <label>Height <input data-stretch type=range min=50 max=320 value=100 step=5><output data-factor></output></label>
@@ -281,6 +288,43 @@ export function pen(id, root) {
   root.querySelector(".pen-settings").before($("post"));
   let analysis, adjusted=[], ticket=0, csvOnly=false;
   const restored=new Set();
+  let corners=null,mapping=null;
+  const projected=()=>mapping?records.map(r=>r.point?{...r,point:mapping(r.point)}:r):records;
+  function resetPage(){
+    corners=mapping=null;
+    $("map").textContent="Mark corners";$("mapping").textContent="";
+    $("unmap").disabled=true;
+  }
+  function promptCorner(){
+    $("mapping").textContent="Tap the "+["top left","top right","bottom right","bottom left"][corners.length]+" corner · "+(corners.length+1)+" of 4";
+  }
+  $("map").onclick=()=>{
+    pause();
+    if(corners){corners=null;$("map").textContent="Mark corners";$("mapping").textContent="";redraw();return;}
+    corners=[];$("map").textContent="Cancel";promptCorner();
+    source.scrollIntoView({block:"center"});
+  };
+  $("unmap").onclick=()=>{resetPage();startReview();};
+  function assignCorner(point){
+    corners.push(point);redraw();
+    if(corners.length<4){promptCorner();return;}
+    try{
+      const transform=pageMapping(corners,+$("ratio").value);
+      const marked=records.filter(r=>r.point);
+      if(marked.filter(r=>transform(r.point)).length<.9*marked.length)
+        throw Error("Too many points outside this area. Mark a larger rectangle around the writing.");
+      mapping=transform;
+      $("unmap").disabled=false;
+      $("mapping").textContent="Perspective corrected. Change the aspect ratio by marking the corners again.";
+      corners=null;
+      $("map").textContent="Mark corners";
+      analysis=analyse(projected());
+      setting("balanced",0);render();
+    }catch(e){
+      $("mapping").textContent=e.message;
+      corners=null;$("map").textContent="Mark corners";redraw();
+    }
+  }
   const setting=(mode,angle,height=100)=>{
     $("angle").value=angle;
     $("stretch").value=height;
@@ -289,28 +333,31 @@ export function pen(id, root) {
     restored.clear();
   };
   function startReview(){
-    analysis=analyse(records);
+    analysis=analyse(projected());
     setting("balanced",analysis.angle);
     marks();
     render();
   }
-  $("auto").onclick=()=>{analysis=analyse(records);setting("balanced",analysis.angle);render();};
-  $("original").onclick=()=>{setting("off",0);render();};
+  $("auto").onclick=()=>{analysis=analyse(projected());setting("balanced",analysis.angle);render();};
+  $("original").onclick=()=>{resetPage();analysis=analyse(records);setting("off",0);render();};
   $("rotate").onclick=()=>{$("angle").value=(+$("angle").value+630)%360-180;render();};
   function review(){
     const angle=+$("angle").value,height=+$("stretch").value/100,mode=$("lifts").value;
     $("degrees").textContent=angle+"°";
     $("factor").textContent=Math.round(height*100)+"%";
-    let list=layout(records,analysis,{angle,height,mode,restored});
+    let list=layout(projected(),analysis,{angle,height,mode,restored});
+    if(mapping&&!list.some((r,i)=>r.point&&list[i+1]?.point)){
+      resetPage();analysis=analyse(records);
+    }
     if(!list.some((r,i)=>r.point&&list[i+1]?.point)){
-      list=layout(records,analysis,{angle,height,mode:"off"});
+      list=layout(projected(),analysis,{angle,height,mode:"off"});
       $("lifts").value="off";
     }
     const lifts=analysis.lifts.filter(g=>list[g.lo].hover||restored.has(g.lo));
     const active=lifts.filter(g=>list[g.lo].hover);
     const missing=records.filter(r=>r.reason==="missing"||r.reason==="ambiguous"||r.reason==="jump").length;
     const weak=records.filter(r=>r.score!=null&&r.score<.8).length;
-    const issues=missing>records.length*.08 || weak>records.length*.25;
+    const issues=missing>records.length*.08 || weak>records.length*.25 || analysis.span<8;
     const msg=issues?"Tracking is uncertain. Check for drift. ":"";
     $("confidence").textContent=msg+(active.length?
       active.length+" possible lifts hidden. Select a time to restore or hide the move.":
@@ -414,6 +461,14 @@ export function pen(id, root) {
   function overlay(pose){
     if(!raw)return;
     preview.putImageData(raw,0,0);
+    if(corners){
+      preview.save();preview.beginPath();
+      corners.forEach(p=>preview.lineTo(p.x,p.y));
+      preview.lineWidth=2;preview.strokeStyle="#007aff";preview.stroke();
+      corners.forEach(p=>dot(p,"#007aff"));
+      preview.restore();
+      return;
+    }
     if(feature){
       const i=records.length?Math.round((frameTime-records[0].t)*+$("fps").value):-1;
       const center=records[i]?.point??(!records.length&&seed&&Math.abs(seed.time-frameTime)<.03?seed.a:null);
@@ -495,7 +550,7 @@ export function pen(id, root) {
     const update=r=>{if(r.pose&&r.reason!=="removed")r.point=tip(r.pose,offset());};
     records.forEach(update);
     exclusions.forEach(list=>list.forEach(update));
-    if(records.length){analysis=analyse(records);restored.clear();render();}
+    if(records.length){analysis=analyse(projected());restored.clear();render();}
     redraw();
   };
   $("diameter").oninput=()=>{
@@ -510,7 +565,7 @@ export function pen(id, root) {
     $("until").textContent = (+$("time").value).toFixed(3) + " s";
   }
   const clear = () => {
-    eraseMode(false);
+    resetPage();eraseMode(false);
     wiping=null;
     $("empty").hidden=false;
     replay = [];
@@ -717,6 +772,7 @@ export function pen(id, root) {
       source.height - 1,
       Math.floor(((e.clientY - box.top) * source.height) / box.height),
     );
+    if(corners){assignCorner({x,y});return;}
     if(feature){
       clear();
       seed={a:{x,y},time:frameTime,gray:luminance(raw.data)};

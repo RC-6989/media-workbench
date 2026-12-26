@@ -83,3 +83,15 @@
 #mount.reviewing .pen-view.portrait{height:32vh}
 #mount .pen-settings label{flex-wrap:wrap}
 }
+
+.csv-only .plane{display:none}
+.plane{border-top:1px solid #dddde2;padding:12px 0 0}
+.plane summary{font-weight:550;color:#0066cc;cursor:pointer}
+#mount .pen-view.portrait [data-source]{width:auto!important;object-fit:contain}
+#mount .compact .panel{min-width:0;flex-shrink:1}
+@media(max-width:720px){
+ #mount .pen-import .row button{padding-inline:13px}
+ #mount[data-tool=pen] .compact{gap:8px}
+ #mount .compact .pen-import+.sample-card .cover{display:none}
+ #mount .compact .pen-import+.sample-card{padding:6px}
+}

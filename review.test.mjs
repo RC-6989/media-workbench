@@ -43,3 +43,42 @@ test("A single visible point can move in two dimensions and disappear",()=>{
   }
   assert.equal(follow(frame(-100,-100)).point,null);
 });
+
+import {pageMapping} from "./dist/review.js";
+import {projection} from "./dist/images.js";
+import {followBarrel,tip} from "./dist/barrel.js";
+for(const points of [
+  [[30,25],[336,82],[420,245],[5,280]],
+  [[310,5],[27,8],[80,270],[370,250]],
+  [[210,245],[66,219],[18,94],[260,30]]
+]){
+  test("Undo perspective for an interior stroke with corners "+points[0],()=>{
+    const [a,b,c,d,e,f,g,h]=projection(points);
+    const restore=pageMapping(points.map(([x,y])=>({x,y})),1.5);
+    for(let i=0;i<=10;i++){
+      const u=i/10,v=.5+.3*Math.sin(i),z=1+g*u+h*v;
+      const p=restore({x:(a*u+b*v+c)/z,y:(d*u+e*v+f)/z});
+      assert.ok(Math.hypot(p.x-500*u,p.y-500*v/1.5)<1e-6);
+    }
+  });
+}
+for(const degrees of [12,89,163,251,320]){
+  test("Follow a partial shaft at "+degrees+" degrees",()=>{
+    const w=230,h=220,angle=degrees*Math.PI/180;
+    const xy=(i,s)=>({x:108+9*Math.cos(i*.4)+s*Math.cos(angle+.04*Math.sin(i*.27)),
+      y:100+11*Math.sin(i*.3)+s*Math.sin(angle+.04*Math.sin(i*.27))});
+    const frame=i=>{
+      const a=xy(i,-30),b=xy(i,28),dx=(b.x-a.x)/58,dy=(b.y-a.y)/58;
+      return Uint8Array.from({length:w*h},(_,k)=>{
+        const x=k%w-a.x,y=Math.floor(k/w)-a.y,t=x*dx+y*dy;
+        const on=t>=0&&t<=58&&Math.abs(x*dy-y*dx)<5;
+        return (on?45:208)+Math.round(Math.sin(k*11+i)*8);
+      });
+    };
+    const follow=followBarrel(frame(0),w,h,xy(0,-30),xy(0,28),10);
+    for(let i=1;i<19;i++){
+      const found=tip(follow(frame(i)).pose,.5),truth=xy(i,57);
+      assert.ok(found&&Math.hypot(found.x-truth.x,found.y-truth.y)<4);
+    }
+  });
+}

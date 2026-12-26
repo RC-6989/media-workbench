@@ -44,11 +44,25 @@ try {
     if(hash==='#cuts')await mount.getByText(/2 possible cuts/).waitFor();
     if(hash==='#cuts')console.log("Results", hash, (await mount.innerText()).replaceAll("\n"," ").slice(-480));
     if(hash==='#pen'){
+      await page.setViewportSize({width:390,height:844});
+      console.log("PHOTOmobile="+(await page.screenshot({fullPage:true,type:"jpeg",quality:60})).toString("base64"));
+      await page.setViewportSize({width:1280,height:800});
+      await mount.locator('.plane summary').click();
+      await mount.locator('[data-map]').click();
+      const src=mount.locator('[data-source]');
+      await src.scrollIntoViewIfNeeded();
+      const bounds=await src.boundingBox();
+      for(const [x,y] of [[.08,.06],[.92,.11],[.96,.92],[.06,.91]]){
+        await page.mouse.click(bounds.x+x*bounds.width,bounds.y+y*bounds.height);
+      }
+      assert.ok(await mount.locator('[data-unmap]').isEnabled());
       await mount.locator('[data-rotate]').click();
       await mount.locator('[data-original]').click();
       assert.equal(await mount.locator('[data-angle]').inputValue(),'0');
       const [csv]=await Promise.all([page.waitForEvent('download'),mount.locator('[data-csv]').click()]);
       const buffer=await (await import("node:fs/promises")).readFile(await csv.path());
+      const measured=buffer.toString().trim().split("\n").slice(1).map(line=>line.split(",").map(Number));
+      console.log("Sampled positions",measured.filter((_,i)=>i%8===0).map(row=>row.slice(0,3).map(Math.round).join(",")).join(" "));
       await mount.locator('input[type=file]').setInputFiles({name:"example.csv",mimeType:"text/csv",buffer});
       await mount.getByText(/Imported example/).waitFor();
       await mount.locator('[data-post]').waitFor();

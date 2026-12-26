@@ -1,3 +1,4 @@
+import {projection} from "./images.js";
 // Geometry only. Speed estimates can suggest pen lifts, never prove contact.
 const q=(a,p=.5)=>a.length ? [...a].sort((a,b)=>a-b)[Math.floor((a.length-1)*p)] : 0;
 const norm=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -108,4 +109,20 @@ export function layout(records,analysis,{angle=0,height=1,mode="balanced",restor
     floor=Math.max(...ys)+offset+Math.max(2,(q(ys,.95)-q(ys,.05))*.3);
   }
   return adjusted;
+}
+// Invert the scanner's page-to-camera homography. The corners are
+// ordered from the writer's perspective, including mirrored recordings.
+export function pageMapping(corners,ratio){
+  const [a,b,c,d,e,f,g,h]=projection(corners.map(p=>[p.x,p.y]));
+  const determinant=a*(e-f*h)-b*(d-f*g)+c*(d*h-e*g);
+  if(!Number.isFinite(determinant)||Math.abs(determinant)<120||!(ratio>=.1&&ratio<=10))
+    throw Error("Mark a larger rectangle and enter a width / height between 0.1 and 10.");
+  return ({x,y})=>{
+    const A=a-g*x,B=b-h*x,D=d-g*y,E=e-h*y;
+    const scale=A*E-B*D;
+    if(Math.abs(scale)<1e-6)return null;
+    const u=((x-c)*E-(y-f)*B)/scale,v=(A*(y-f)-D*(x-c))/scale;
+    if(!Number.isFinite(u+v)||Math.max(Math.abs(u-.5),Math.abs(v-.5))>1.2)return null;
+    return {x:500*u,y:500*v/ratio};
+  };
 }
