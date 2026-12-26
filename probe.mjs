@@ -1,0 +1,45 @@
+export async function probe(page){
+  await page.evaluate(async()=>{
+    const {split,arrange,stitch}=await import('/assembly.js');
+    const {flatten,page,project,pieces,finish}=await import('/paper.js');
+    const {scatter}=await import('/scatter.js');
+    async function load(src){
+      const img=new Image();img.src=src;await img.decode();return img;
+    }
+    const pixels=img=>{
+      const c=document.createElement("canvas");
+      c.width=img.width;c.height=img.height;
+      const ctx=c.getContext("2d");ctx.drawImage(img,0,0);return ctx.getImageData(0,0,c.width,c.height);
+    };
+    function show(k,a){
+      const c=document.createElement('canvas');c.width=a.width;c.height=a.height;c.getContext("2d").putImageData(new ImageData(a.data,a.width,a.height),0,0);
+      const b=document.createElement("canvas");b.width=300;b.height=300*a.height/a.width;
+      const ctx=b.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,b.width,b.height);
+      ctx.drawImage(c,0,0,b.width,b.height);
+      if(b.height<900)console.log('PHOTO'+k+'='+b.toDataURL("image/jpeg",.82).split(',')[1]);
+    }
+    for(const [key,src] of [["receipt","/samples/receipt.jpg"],["text","/samples/manuscript.jpg"]]){
+      const a=pixels(await load(src)),q=page(a);
+      console.log("PROBE",key,JSON.stringify(q));
+      const result=flatten(q?project(a,q):a);
+      show(key,key==="receipt"?result:finish(result,'ink'));
+    }
+    for(const [name,src,cols,rows,rotated,light] of [
+      ["sample","/peak.jpg",4,2,true,false],
+      ["manuscript","/samples/manuscript.jpg",8,1,true,false],
+      ["street","/samples/cyclists.jpg",6,2,true,false],
+      ["strip","/peak.jpg",8,1,false,false],
+      ["page","/samples/manuscript.jpg",4,2,false,false],
+      ["traffic","/samples/bus.jpg",6,2,false,true],
+      ["bridge","/samples/golden-gate.jpg",8,1,true,true]
+    ]){
+      try{
+        const pic=await load(src),input=pixels(scatter(pic,cols,rows,rotated,light));
+        const tiles=split(input);
+        const a=arrange(tiles,true);
+        console.log('PROBE',name,JSON.stringify(a),tiles.map(t=>t.width+'x'+t.height).join(' '));
+        show(name,stitch(tiles,a));
+      }catch(e){console.log('PROBE',name,e.message);}
+    }
+  });
+}

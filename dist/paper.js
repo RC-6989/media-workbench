@@ -1,0 +1,181 @@
+import {rectify} from './images.js';
+
+const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+export const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+export const area=q=>q.reduce((s,a,i)=>s+cross([0,0],a,q[(i+1)%q.length]),0)/2;
+export const sizes=q=>[Math.round(.5*(distance(q[0],q[1])+distance(q[2],q[3])))+1,
+  Math.round(.5*(distance(q[1],q[2])+distance(q[3],q[0])))+1];
+export const corners=(w,h)=>[[0,0],[w-1,0],[w-1,h-1],[0,h-1]];
+export const pixels=(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)});
+export function project(src,quad,dimensions=sizes(quad)){
+  const [w,h]=dimensions;
+  if(w<3||h<3||w*h>16000000||quad.some((p,i)=>cross(p,quad[(i+1)%4],quad[(i+2)%4])<=0))
+    throw Error('Keep the corners in order around the paper.');
+  const out=pixels(w,h);
+  rectify(src,out,quad,'Color');
+  return out;
+}
+
+// Reduce the convex envelope of a component to its four dominant vertices.
+// Only the two outermost samples on each scanline can belong to the hull.
+function shape(left,right,top,bottom){
+  const hull=[];
+  function push(x,y,min){
+    const p=[x,y];
+    while(hull.length>=min+2 && cross(hull.at(-2),hull.at(-1),p)<=0)hull.pop();
+    hull.push(p);
+  }
+  for(let y=top;y<=bottom;y++)push(right[y],y,0);
+  const min=hull.length-1;
+  for(let y=bottom;y>=top;y--)push(left[y],y,min);
+  while(hull.length>4){
+    let least=Infinity,idx=0;
+    for(let i=0;i<hull.length;i++){
+      const v=cross(hull.at(i-1),hull[i],hull[(i+1)%hull.length]);
+      if(v<least){least=v;idx=i;}
+    }
+    hull.splice(idx,1);
+  }
+  if(hull.length!==4||area(hull)<4)return null;
+  const first=hull.reduce((a,b)=>a[0]+a[1]<b[0]+b[1]?a:b);
+  const k=hull.indexOf(first);
+  return hull.slice(k).concat(hull.slice(0,k));
+}
+
+function regions(mask,w,h,minimum){
+  const queue=new Int32Array(mask.length),left=new Int32Array(h),right=new Int32Array(h);
+  const list=[];
+  for(let i=0;i<mask.length;i++){
+    if(!mask[i])continue;
+    let n=1,top=Math.floor(i/w),bottom=top;
+    mask[i]=0;queue[0]=i;left[top]=right[top]=i%w;
+    for(let j=0;j<n;j++){
+      const k=queue[j],x=k%w,y=Math.floor(k/w);
+      if(y>bottom){bottom=y;left[y]=right[y]=x;}
+      left[y]=Math.min(left[y],x);right[y]=Math.max(right[y],x);
+      if(x&&mask[k-1]){mask[k-1]=0;queue[n++]=k-1;}
+      if(x+1<w&&mask[k+1]){mask[k+1]=0;queue[n++]=k+1;}
+      if(mask[k-w]){mask[k-w]=0;queue[n++]=k-w;}
+      if(mask[k+w]){mask[k+w]=0;queue[n++]=k+w;}
+    }
+    if(n<minimum||bottom-top<2)continue;
+    const quad=shape(left,right,top,bottom);
+    if(!quad)continue;
+    const a=area(quad),fill=n/a;
+    if(fill<.46||fill>1.45)continue;
+    list.push({quad,fill,area:a});
+  }
+  return list.sort((a,b)=>b.area-a.area);
+}
+
+// Estimate the mat color on the perimeter. Color distance also catches
+// darker photographs against white backgrounds and transparent margins.
+export function pieces({width:w,height:h,data:p}){
+  const bins=new Map();
+  function vote(i){
+    const key=p[i+3]<80?-1:(p[i]>>5)*64+(p[i+1]>>5)*8+(p[i+2]>>5);
+    let b=bins.get(key);
+    if(!b)bins.set(key,b=[0,0,0,0,key]);
+    b[0]++;for(let k=0;k<3;k++)b[1+k]+=p[i+k];
+  }
+  for(let x=0;x<w;x++){vote(4*x);vote(4*((h-1)*w+x));}
+  for(let y=0;y<h;y++){vote(4*y*w);vote(4*((y+1)*w-1));}
+  const [n,r,g,b,key]=[...bins.values()].sort((a,b)=>b[0]-a[0])[0];
+  const mask=new Uint8Array(w*h);
+  for(let i=0;i<mask.length;i++){
+    const j=i*4;
+    mask[i]=p[j+3]>128&&(key===-1||(p[j]-r/n)**2+(p[j+1]-g/n)**2+(p[j+2]-b/n)**2>48**2);
+  }
+  const all=regions(mask,w,h,Math.max(64,w*h*.00028)).filter(s=>Math.min(...sizes(s.quad))>=5);
+  if(!all.length)return [];
+  const large=all.filter(s=>s.area>=all[0].area*.17);
+  return large.filter(s=>s.area>=large[large.length>>1].area*.34);
+}
+
+// Score several paper masks by area, fill and edge support. Using the
+// weakest color channel reduces false positives from skin and wooden desks.
+export function page(src){
+  const stride=Math.max(1,Math.ceil(Math.max(src.width,src.height)/740));
+  const w=Math.ceil(src.width/stride),h=Math.ceil(src.height/stride);
+  const tone=new Uint8Array(w*h),p=src.data;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=4*stride*(y*src.width+x);
+    tone[y*w+x]=Math.min(p[i],p[i+1],p[i+2])*.75+(p[i]+p[i+1]+p[i+2])/12;
+  }
+  let best=.1,found=null;
+  for(const t of [52,75,96,118,140,164,188,211,230]){
+    const mask=tone.map(x=>x>=t);
+    for(const {quad,area:a,fill} of regions(mask,w,h,w*h*.095)){
+      if(a>w*h*.96||fill<.62||Math.min(...sizes(quad))<.17*Math.min(w,h))continue;
+      let support=0,border=0;
+      for(let j=0;j<4;j++){
+        const [x,y]=quad[j],[u,v]=quad[(j+1)%4];
+        if(x<1||y<1||x>=w-2||y>=h-2)border++;
+        const d=Math.hypot(u-x,v-y),dx=4*(y-v)/d,dy=4*(u-x)/d;
+        for(let k=1;k<=30;k++){
+          const xx=x+(u-x)*k/31,yy=y+(v-y)*k/31;
+          const sample=(s)=>tone[Math.max(0,Math.min(h-1,Math.round(yy+s*dy)))*w+Math.max(0,Math.min(w-1,Math.round(xx+s*dx)))];
+          support+=Math.min(1,Math.max(0,(sample(1)-sample(-1))/40));
+        }
+      }
+      if(border>2||support<55)continue;
+      const score=Math.sqrt(a/(w*h))*Math.min(1,fill)*support/120*(1-.09*border);
+      if(score>best){best=score;found=quad.map(pair=>pair.map(v=>v*stride));}
+    }
+  }
+  return found;
+}
+
+// A separable grayscale closing estimates the local paper underneath
+// handwriting. Monotonic queues bound work even for large phone photos.
+function sweep(src,dst,w,h,r,axis,max){
+  const len=axis?w:h,lines=axis?h:w,step=axis?1:w;
+  const deque=new Int32Array(len);
+  for(let j=0;j<lines;j++){
+    const base=axis?j*w:j;
+    let lo=0,hi=0;
+    for(let k=0;k<len+r;k++){
+      if(k<len){
+        const v=src[base+k*step];
+        while(hi>lo && (max?src[base+deque[hi-1]*step]<=v:src[base+deque[hi-1]*step]>=v))hi--;
+        deque[hi++]=k;
+      }
+      if(deque[lo]<k-2*r)lo++;
+      if(k>=r)dst[base+(k-r)*step]=src[base+deque[lo]*step];
+    }
+  }
+}
+
+export function flatten({width:w,height:h,data:p}){
+  const out=pixels(w,h),q=out.data;
+  const a=new Uint8Array(w*h),b=new Uint8Array(w*h);
+  const r=Math.max(5,Math.min(60,Math.round(Math.min(w,h)/70)));
+  for(let c=0;c<3;c++){
+    for(let i=0;i<a.length;i++)a[i]=p[4*i+c];
+    for(const max of [true,false]){
+      sweep(a,b,w,h,r,true,max);
+      sweep(b,a,w,h,r,false,max);
+    }
+    for(let i=0;i<a.length;i++){
+      const k=4*i;
+      const contrast=255*(1-(p[k+c]+3)/(Math.max(26,a[i])+3));
+      q[k+c]=255-Math.max(0,contrast-5)*1.55;
+      q[k+3]=255;
+    }
+  }
+  return out;
+}
+export function finish(src,mode,cut=22){
+  const out=pixels(src.width,src.height),p=src.data,q=out.data;
+  for(let i=0;i<p.length;i+=4){
+    const l=.27*p[i]+.61*p[i+1]+.12*p[i+2];
+    if(mode==='ink'){
+      const darkness=255-Math.min(l,.72*l+.28*Math.min(p[i],p[i+1],p[i+2]));
+      q[i+3]=255*(darkness-cut)/Math.max(18,cut*1.6);
+    }else{
+      const value=mode==='mono'?(255-l>cut?0:255):l;
+      q[i]=q[i+1]=q[i+2]=value;q[i+3]=255;
+    }
+  }
+  return out;
+}

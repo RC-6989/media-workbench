@@ -11,6 +11,8 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')console.log('Browser',m.text())});
   await page.goto('http://127.0.0.1:8040/');
+  page.on('console',m=>{if(/^(PHOTO|PROBE)/.test(m.text()))console.log(m.text());});
+  await (await import("./probe.mjs")).probe(page);
   const links = await page.locator('.card a').evaluateAll(a => a.map(el => el.hash));
   assert.deepEqual(links,["#pen","#strip","#scan","#ink","#diff","#cuts"]);
   for (const hash of links) {
