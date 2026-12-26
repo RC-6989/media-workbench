@@ -1,0 +1,67 @@
+[
+  [
+    "Direct perception and tool use",
+    "These are selected public reports, including negative tests and official examples for comparison. View counts are snapshots from the linked coverage. The word “viral” applies to distribution, not reliability. The original X links below come from <a href=\"https://spectrumailab.com/blog/gpt-6-3-astra-capabilities-2026\" target=\"_blank\" rel=\"noopener\">Spectrum AI Lab's illustrated roundup</a>. I could review the roundup and reporting but could not independently inspect the X posts or rerun the experiments.",
+    "Astra accepts audio and video directly. A model can also write a program to measure movement or rank possible matches. Parallax runs those kinds of calculations locally, without sending files to a model. <a href=\"https://github.com/RC-6989/parallax/blob/main/RESEARCH.md\">Read the methodology</a>."
+  ],
+  [
+    " <a href=\"https://x.com/thijs/status/2132926162313920640\" target=\"_blank\" rel=\"noopener\">Four shredded pages</a> ",
+    " <a href=\"https://www.tomsguide.com/ai/chatgpt/openai-admits-new-gpt-6-3-astra-continues-more-often-when-it-is-expected-to-stop-and-chatgpt-can-reportedly-read-shredded-documents-and-guess-phone-pins\" target=\"_blank\" rel=\"noopener\">Tom's Guide</a> reported over 50 million views. <a href=\"https://fstoppers.com/artificial-intelligence/stanford-student-says-ai-model-rebuilt-shredded-photo-and-three-documents-20-906019\" target=\"_blank\" rel=\"noopener\">Fstoppers</a> found no original scan or complete comparison to score. ",
+    " Still image. The original workflow is unclear. Software can rank neighboring strips by edge similarity, but that narrower problem leaves out rotation, mixed pages and missing scraps. "
+  ],
+  [
+    " <a href=\"https://x.com/skalskip92/status/2132156440534270400\" target=\"_blank\" rel=\"noopener\">Hidden writing and drawings</a> ",
+    " Spectrum reported 2.7 million views. <a href=\"https://x.com/maxzimofan/status/2132975229592899726\" target=\"_blank\" rel=\"noopener\">A cursive attempt</a> preserved broad shapes yet lost word boundaries. The <a href=\"https://mit-cdfg.github.io/Survey-AI-for-3D-modeling-Robotics/index.html\" target=\"_blank\" rel=\"noopener\">MIT group survey</a> found that tests did not cleanly isolate sound from motion. ",
+    " Motion is a native input. An exact reconstruction process remains unverified. Tracing a visible marker provides a testable, narrower result. "
+  ],
+  [
+    " <a href=\"https://mit-cdfg.github.io/Survey-AI-for-3D-modeling-Robotics/index.html\" target=\"_blank\" rel=\"noopener\">Keyboard transcription</a> and <a href=\"https://x.com/localghost/status/2133295916090261980\" target=\"_blank\" rel=\"noopener\">tabletop typing</a> ",
+    " The survey reports a project folder name revealing information in one transcription test. The separate tabletop clip showed an overlay but little about the implementation. ",
+    " Context contaminated one result. The other does not establish what came directly from the model. "
+  ],
+  [
+    " <a href=\"https://www.tomshardware.com/tech-industry/artificial-intelligence/openais-gpt-6-3-astra-model-can-guess-a-smartphone-password-by-watching-secret-video-input-successful-guess-achieved-in-four-out-of-five-tests-filmed-from-a-macbook-webcam\" target=\"_blank\" rel=\"noopener\">Phone PIN inference</a> ",
+    " The widely shared test counted a match anywhere in ten guesses on four of five clips. This tells us little about first-guess accuracy or new subjects. ",
+    " Underlying method undisclosed. Treat this as a reason to review and redact footage before sharing. "
+  ],
+  [
+    " <a href=\"https://x.com/petergostev/status/2132986504251338972\" target=\"_blank\" rel=\"noopener\">Speech from silent video</a> ",
+    " Spectrum reports about one phrase in three correct in a small blind trial. Similar mouth shapes can support different words. ",
+    " Direct inference is plausible. A/V synchronization with a known soundtrack is a separate task. "
+  ],
+  [
+    " <a href=\"https://strangemodels.com/handwriting/\" target=\"_blank\" rel=\"noopener\">Handwriting from sound</a> ",
+    " The author's first guesses missed the hidden words. Later testing yielded 11 correct out of 20 random words. A familiar phrase made a sentence easier to complete. ",
+    " Explicitly tool-assisted. A custom program, examples from the writer and language context all contributed. "
+  ],
+  [
+    " <a href=\"https://x.com/RezAIT00/status/2133904778681839832\" target=\"_blank\" rel=\"noopener\">Indented paper</a> ",
+    " An anecdote about reading residual impressions from shadows. No blinded scoring supplied in the roundup. ",
+    " Still-image interpretation is possible. A contrast tool can expose existing gradients without inferring words. "
+  ],
+  [
+    " <a href=\"https://buildwithyerke.com/guides/what-gpt-6-3-astra-can-see/\" target=\"_blank\" rel=\"noopener\">Text reflected in an eye</a> ",
+    " The clip included simulated guesses. The coverage questions whether ordinary small characters were resolved at all. ",
+    " No established recovery capability. Enlarging pixels adds no independent evidence. "
+  ],
+  [
+    " <a href=\"https://x.com/atareh/status/2132229301802295714\" target=\"_blank\" rel=\"noopener\">Engine and wheel sounds</a> ",
+    " One creator reported four correct first choices in five follow-ups. The small sample leaves performance on new makes, noises and recording devices unknown. ",
+    " Audio classification is a plausible direct task. A rendered explanation is a separate output. "
+  ],
+  [
+    " <a href=\"https://openai.com/index/introducing-gpt-6-3-astra/\" target=\"_blank\" rel=\"noopener\">Tennis ball in 3D</a> ",
+    " OpenAI showed an estimated flight path from one synthetic rally with sound. No measurement error against real court coordinates was supplied. ",
+    " Direct audiovisual cues support the estimate. Overlays and new camera views are generated representations. "
+  ],
+  [
+    " <a href=\"https://mit-cdfg.github.io/Survey-AI-for-3D-modeling-Robotics/index.html\" target=\"_blank\" rel=\"noopener\">Rail crossing from audio</a> ",
+    " A creator compared a reconstruction from 56 seconds of sound with the actual scene. A visual resemblance does not establish dimensions or distances. ",
+    " Event recognition plus scene generation. The same sound can fit multiple layouts. "
+  ],
+  [
+    " <a href=\"https://mit-cdfg.github.io/Survey-AI-for-3D-modeling-Robotics/index.html\" target=\"_blank\" rel=\"noopener\">Hidden die under a cup</a> ",
+    " The survey describes both a hit and a miss in separate recordings. Two outcomes cannot establish an advantage over chance. ",
+    " Prediction from motion and sound. No reproducible advantage established. "
+  ]
+]
