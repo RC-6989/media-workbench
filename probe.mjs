@@ -41,7 +41,7 @@ export async function probe(page){
         const pic=await load(src),shuffled=scatter(pic,cols,rows,rotated,light,seed);
         const input=pixels(seed===273?await load(shuffled.toDataURL("image/jpeg",.91)):shuffled);
         const tiles=split(input);
-        for(const [level,p] of [[.8,1],[.5,.5],[.5,2],[.85,.5],[.2,.5]]){
+        for(const [level,p] of [[.8,0],[.8,.05],[.8,.2],[.55,.05],[.55,.2]]){
         const a=arrange(tiles,level,p);
         const result=stitch(tiles,a);
         const srcCanvas=document.createElement('canvas');srcCanvas.width=result.width;srcCanvas.height=result.height;

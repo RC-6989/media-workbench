@@ -54,7 +54,7 @@ function edge(tile,side,reverse,n,inset){
   const {width:w,height:h,data:p}=tile;
   const values=new Float32Array(n*6);
   for(let i=0;i<n;i++){
-    const along=(i+.5)/n;
+    const along=.015+.97*(i+.5)/n;
     const at=(d)=>{
       let x=side===0?d:side===1?w-1-d:Math.floor(w*along);
       let y=side===2?d:side===3?h-1-d:Math.floor(h*along);
@@ -69,12 +69,12 @@ function edge(tile,side,reverse,n,inset){
   }
   return values;
 }
-let norm=1;
+let norm=1,smooth=0;
 function difference(a,b,shift=0){
   let d=0;
   for(let i=Math.max(0,-shift);i<a.length-Math.max(0,shift);i+=6)for(let k=i;k<i+3;k++){
     const jump=a[k]-b[k+shift],continuation=2*jump-a[k+3]+b[k+shift+3];
-    const v=Math.abs(jump)+.14*Math.abs(continuation);
+    const v=(Math.abs(jump)+.14*Math.abs(continuation))/(1+smooth*(Math.abs(a[k]-a[k+3])+Math.abs(b[k+shift]-b[k+shift+3])));
     d+=norm===1?v:norm===2?v*v:Math.sqrt(v);
   }
   return (d/((a.length-Math.abs(shift))/2))**(1/norm);
@@ -147,7 +147,7 @@ function grid(X,Y,cols){
   return beam[0];
 }
 export function arrange(tiles,level=0.5,p=1){
-  norm=p;
+  norm=1;smooth=p;
   const n=tiles.length;
   if(n<2||n>96)throw Error('Choose 2–96 pieces.');
   const w=median(tiles.map(t=>t.width)),h=median(tiles.map(t=>t.height));
