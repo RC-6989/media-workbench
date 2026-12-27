@@ -3,9 +3,9 @@ on: [push]
 permissions:
   contents: read
 jobs:
-  motion:
+  recognizer:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -14,16 +14,8 @@ jobs:
         with:
           node-version: 24
       - run: |
-          pip -q install requests
+          pip -q install requests pyarrow numpy
+          pip -q install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
           python3 - <<'PY'
-          import requests
-          for repo in ['RiRi-y/unwritten-benchmark','KrutarthSuthar/Handwriting_Motion_Tracer','KyuubiKen/PenLab','nedwalsch/penreader']:
-           r=requests.get('https://api.github.com/repos/'+repo+'/git/trees/HEAD?recursive=1')
-           files=r.json().get('tree',[])
-           print('INFO',repo,r.status_code,[(x['path'],x.get('size')) for x in files if x['path'].lower().endswith(('.mp4','.mov','.webm','.avi'))][:17],len(files))
-          for path in ['hqmank/status/2131982229488492833','saad_im5/status/2131861614479769869','techguyver/status/2131599554143510807','skalskip92/status/2132156440534270400']:
-           try:
-            r=requests.get("https://api.fxtwitter.com/"+path,timeout=10)
-            print("INFO",path,r.status_code,[v.get('url') for v in r.json()['tweet'].get('media',{}).get('videos',[])])
-           except Exception as e:print("ERR",path,r.status_code,str(e)[:100])
+          import train
           PY
