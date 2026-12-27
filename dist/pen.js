@@ -836,7 +836,7 @@ export function pen(id, root) {
     const jumps = records.filter((r) => r.reason === "jump").length;
     const removed = records.filter((r) => r.reason === "removed").length;
     const missing = records.length - ambiguous - tracked - jumps - removed;
-    $("quality").textContent=tracked+" / "+records.length+" frames located · "+groups.length+" strokes · "+(missing+jumps+ambiguous)+" lost"+(removed?" · "+removed+" erased":"");
+    $("quality").textContent=tracked+" / "+records.length+" frames located · "+groups.length+(groups.length===1?" stroke · ":" strokes · ")+(missing+jumps+ambiguous)+" lost"+(removed?" · "+removed+" erased":"");
     if (!groups.length) {
       $("post").hidden=true;root.classList.remove("reviewing");
       $("log").textContent =

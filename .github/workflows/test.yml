@@ -20,3 +20,25 @@ jobs:
       - run: |
           python3 -m http.server 8040 --bind 127.0.0.1 --directory dist &
           node smoke.mjs
+
+  mobile-webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1
+      - run: npx playwright-core install --with-deps webkit
+      - run: |
+          python3 -m http.server 8040 --bind 127.0.0.1 --directory dist &
+          node --input-type=module <<'JS'
+          import {webkit} from 'playwright-core';
+          import {mobileUploads} from './mobile-check.mjs';
+          const browser=await webkit.launch();
+          try {await mobileUploads(browser,'http://127.0.0.1:8040/');}
+          finally {await browser.close();}
+          JS
