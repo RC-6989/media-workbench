@@ -69,13 +69,14 @@ function edge(tile,side,reverse,n,inset){
   }
   return values;
 }
-let norm=1,smooth=0;
+let norm=1,smooth=0,texture=0;
 function difference(a,b,shift=0){
   let d=0;
   for(let i=Math.max(0,-shift);i<a.length-Math.max(0,shift);i+=6)for(let k=i;k<i+3;k++){
     const jump=a[k]-b[k+shift],continuation=2*jump-a[k+3]+b[k+shift+3];
     const v=(Math.abs(jump)+.14*Math.abs(continuation))/(1+smooth*(Math.abs(a[k]-a[k+3])+Math.abs(b[k+shift]-b[k+shift+3])));
-    d+=norm===1?v:norm===2?v*v:Math.sqrt(v);
+    const g=i>=6&&i+shift>=6?Math.abs(jump-a[k-6]+b[k+shift-6]):0;
+    d+=texture<0?Math.max(0,v+texture):v+g*texture;
   }
   return (d/((a.length-Math.abs(shift))/2))**(1/norm);
 }
@@ -147,7 +148,7 @@ function grid(X,Y,cols){
   return beam[0];
 }
 export function arrange(tiles,level=0.5,p=1){
-  norm=1;smooth=p;
+  norm=1;smooth=.05;texture=p;
   const n=tiles.length;
   if(n<2||n>96)throw Error('Choose 2–96 pieces.');
   const w=median(tiles.map(t=>t.width)),h=median(tiles.map(t=>t.height));

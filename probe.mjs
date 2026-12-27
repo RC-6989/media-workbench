@@ -37,13 +37,13 @@ export async function probe(page){
       ["bridge","/samples/golden-gate.jpg",8,1,true,true]
     ]){
       try{
-        if(!["bridge","book","slope","manuscript"].includes(name))continue;
+        if(!["bridge"].includes(name))continue;
         const pic=await load(src),shuffled=scatter(pic,cols,rows,rotated,light,seed);
         const input=pixels(seed===273?await load(shuffled.toDataURL("image/jpeg",.91)):shuffled);
         const tiles=split(input);
-        for(const [level,p] of [[.8,0],[.8,.05],[.8,.2],[.55,.05],[.55,.2]]){
+        for(const [level,p] of [.4,.65,.8].flatMap(l=>[-1,-3,-6,.1,.5,1,2,5].map(p=>[l,p]))){
         const a=arrange(tiles,level,p);
-        const result=stitch(tiles,a);
+        const result=stitch(tiles,a);if(level===.8&&p===.1){show('r'+seed,result);console.log("PROBE orientation",seed,JSON.stringify(a));}
         const srcCanvas=document.createElement('canvas');srcCanvas.width=result.width;srcCanvas.height=result.height;
         srcCanvas.getContext('2d').drawImage(pic,0,0,result.width,result.height);
         const orig=pixels(srcCanvas);
