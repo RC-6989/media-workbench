@@ -85,7 +85,7 @@ function bilinear(gray,w,h,x,y) {
 
 // Template registration by weighted normalized cross-correlation. The cap
 // gets extra samples because a uniform cylinder is ambiguous along its axis.
-export function followBarrel(initial,w,h,a,b,diameter=12,centered=false) {
+export function followBarrel(initial,w,h,a,b,diameter=12,centered=false,visibleTip=false) {
   const length=Math.hypot(a.x-b.x,a.y-b.y);
   if (length<18) throw Error("Choose points at least 18 pixels apart on the same pen.");
   const initialAngle=Math.atan2(b.y-a.y,b.x-a.x);
@@ -104,7 +104,9 @@ export function followBarrel(initial,w,h,a,b,diameter=12,centered=false) {
       append(length*(j/(rows-1)-.5),across);
     }
     if(!centered)for(let j=-3;j<=3;j++)for(let k=-2;k<=2;k++){
-      append(-half+diameter*j*.18,diameter*k*.19);
+      // Anchor the endpoint that actually identifies the pen. A selected nib
+      // can move against a changing page while the far end is inside a hand.
+      append((visibleTip?half:-half)+diameter*j*.18,diameter*k*.19);
     }
     const mean=points.reduce((s,p)=>s+p.value,0)/points.length;
     const energy=points.reduce((s,p)=>s+(p.value-mean)**2,0);

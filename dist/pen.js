@@ -187,7 +187,7 @@ export function pen(id, root) {
       <div class="pen-panes">
         <div>
           <h3>Source video</h3>
-          <div class="pen-view"><canvas aria-label="Source video. Select the back end, then the grip." data-source></canvas></div>
+          <div class="pen-view"><canvas aria-label="Source video. Tap the shaft and then the nib." data-source></canvas></div>
           <p role=status data-mapping></p>
           <div class="row playback"><button data-play>Play</button><input aria-label="Source time" type=range data-time min="0" step=".001" value=0><output data-second></output></div>
         </div>
@@ -468,7 +468,7 @@ export function pen(id, root) {
     }catch(e){notify(e);}
   }
 
-  let feature=false, plain=true, seed=null, pending=null, raw=null, frameTime=0;
+  let manualExtension=false, feature=false, plain=true, seed=null, pending=null, raw=null, frameTime=0;
   const offset=()=>+$("offset").value/100;
   const read=()=>preview.getImageData(0,0,source.width,source.height);
   function dot(p,color) {
@@ -524,7 +524,7 @@ export function pen(id, root) {
     pending=null;
     if(diameter)$("diameter").value=diameter;
     $("thick").textContent=$("diameter").value+" px";
-    $("guide").textContent="Check the blue line. To correct it, tap two points along the visible barrel in the direction of the tip. Adjust Hidden length to place the orange dot at the estimated tip.";
+    $("guide").textContent="Check the blue line. To correct it, tap the shaft and then the nib. If the nib is hidden, set Hidden length to position the orange dot.";
     $("swap").disabled=false;
     overlay(seed);
   }
@@ -564,6 +564,7 @@ export function pen(id, root) {
     move(seed.time);
   };
   $("offset").oninput=()=>{
+    manualExtension=true;
     $("distance").textContent=$("offset").value+"%";
     const update=r=>{if(r.pose&&r.reason!=="removed")r.point=tip(r.pose,offset());};
     records.forEach(update);
@@ -698,6 +699,7 @@ export function pen(id, root) {
     csvOnly=false;root.classList.remove("csv-only");$("time").min=0;
     const token=++ticket;
     if(/\.csv$/i.test(input.name))return importTrack(input,token);
+    manualExtension=false;
     $("offset").value=60;$("distance").textContent="60%";
     $("fps").value = 30;
     status.textContent = "Opening video…";
@@ -805,10 +807,17 @@ export function pen(id, root) {
         pending={x,y,time:frameTime};
         seed=null;$("swap").disabled=true;
         overlay(null);
-        $("guide").textContent="Now tap the same pen near the grip, just before it disappears behind the hand.";
+        $("guide").textContent="Tap the nib. If hidden, tap the last visible point toward it, then set Hidden length.";
       }else if(Math.hypot(pending.x-x,pending.y-y)<18){
         $("guide").textContent="Move farther along the pen. Choose at least 18 pixels of visible barrel.";
-      }else setSeed(pending,{x,y});
+      }else{
+        // A manual second tap ends at the nib unless the user set an extension.
+        if(!manualExtension){
+          $("offset").value=0;
+          $("distance").textContent="0%";
+        }
+        setSeed(pending,{x,y});
+      }
       return;
     }
     const rgb = preview.getImageData(x, y, 1, 1).data.slice(0, 3);
@@ -957,7 +966,7 @@ export function pen(id, root) {
       let follow;
       for(let j=0;j<count;j++){
         const i=positions[j],t=from+i/fps;
-        if(plain && (i===anchor || i===anchor-1))follow=feature?followFeature(seed.gray,source.width,source.height,seed.a,+$("patch").value):followBarrel(seed.gray,source.width,source.height,seed.a,seed.b,+$("diameter").value);
+        if(plain && (i===anchor || i===anchor-1))follow=feature?followFeature(seed.gray,source.width,source.height,seed.a,+$("patch").value):followBarrel(seed.gray,source.width,source.height,seed.a,seed.b,+$("diameter").value,false,offset()===0);
         // A timestamp rounded to the previous frame boundary can return
         // the preceding decoded image. Step 1 ms inside the desired frame.
         if (video) await waitForFrame(video, Math.min(t+.001,duration-.0001), controller.signal);

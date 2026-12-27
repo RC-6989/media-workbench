@@ -48,6 +48,11 @@ export async function mobileUploads(browser,origin){
       const coverage=await root.locator('[data-quality]').innerText();
       console.log("Tapped pen",coverage);
       assert.ok(parseInt(coverage)>70);
+      const [csv]=await Promise.all([page.waitForEvent('download'),root.locator('[data-csv]').tap()]);
+      const rows=(await readFile(await csv.path(),'utf8')).trim().split('\n').slice(1).map(line=>line.split(','));
+      const offsets=[[0,155,105],[8,152,165],[32,245,110],[64,300,179],[80,366,151]].map(([i,x,y])=>Math.hypot(rows[i][1]-x,rows[i][2]-y));
+      console.log('Mobile nib offsets',offsets);
+      assert.ok(offsets.filter(d=>d<24).length>=4,'Nib position '+offsets);
     }else{
       await root.locator('.document-result').waitFor();
       const meta=await root.locator('[data-meta]').innerText();
