@@ -3,9 +3,9 @@ on: [push]
 permissions:
   contents: read
 jobs:
-  motion:
+  residual:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -14,22 +14,8 @@ jobs:
         with:
           node-version: 24
       - run: |
-          pip -q install requests opencv-python-headless
+          pip -q install requests pyarrow numpy
+          pip -q install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
           python3 - <<'PY'
-          import cv2,requests,base64
-          for i,u in enumerate(["https://raw.githubusercontent.com/Studeas/Dex-Writing/main/examples/feel-good.mov","https://video.twimg.com/amplify_video/2132090326085165056/vid/avc1/886x1122/Yj1hLZpUfKm_NTDu.mp4","https://video.twimg.com/amplify_video/2132064857096888320/vid/avc1/492x800/Hs5z0hCW-qTWpYSZ.mp4","https://video.twimg.com/amplify_video/2131747433516265472/vid/avc1/720x1280/Z267T61ZWx8Ly2sz.mp4","https://video.twimg.com/amplify_video/2132078547409784833/vid/avc1/896x1120/eTPY76JDVLymUYf2.mp4","https://video.twimg.com/amplify_video/2132078953384865792/vid/avc1/896x1120/9vfgE7f7usY9Wi8z.mp4"]):
-           try:
-            r=requests.get(u,timeout=32);print('INFO',i,r.status_code,len(r.content))
-            if not r.ok:continue
-            f='/tmp/test.'+u.split('.')[-1];open(f,'wb').write(r.content)
-            cap=cv2.VideoCapture(f)
-            print("INFO",i,cap.get(3),cap.get(4),cap.get(5),cap.get(7))
-            for t in [.05,.55,.96]:
-             cap.set(1,round(cap.get(7)*t))
-             ok,a=cap.read()
-             if ok:
-              h,w=a.shape[:2];a=cv2.resize(a,(188,round(h*188/w)),interpolation=cv2.INTER_AREA)
-              print('FRAME'+str(i)+'='+base64.b64encode(cv2.imencode('.jpg',a,[1,59])[1]).decode())
-            cap.release()
-           except Exception as e: print('ERR',i,str(e)[:72])
+          import train_next
           PY
