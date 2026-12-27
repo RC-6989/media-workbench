@@ -32,12 +32,28 @@ jobs:
             ok,a=cap.read()
             if not ok: break
             yield a,fps
-          def show(i,f):
-           h,w=f.shape[:2]
-           f=cv2.resize(f,(240,round(h*240/w)),interpolation=cv2.INTER_AREA)
-           print("FRAME"+str(i)+"="+base64.b64encode(cv2.imencode('.jpg',f,[1,64])[1]).decode())
-          for i in range(len(urls)):
-           for j,(f,fps) in enumerate(frames(i)):
-            if j==0 or j==int(fps*3):show(i,f)
-            if j>fps*3:break
+          # Only the camera view of the hand. Crop out captions, traces and writing.
+          crops=[(0,0,.558,.596),(0,.063,.49,.278),(0,.74,.312,.999),(.505,.002,1,.493),(0,0,1,.438),(0,0,1,.438)]
+          for i,(l,t,r,b) in enumerate(crops):
+           path='/tmp/test.rgb'
+           with open(path,'wb') as out:
+            n=0
+            for j,(a,fps) in enumerate(frames(i)):
+             if j/fps+0.00001<n/30:continue
+             h,w=a.shape[:2]
+             a=a[int(h*t):int(h*b),int(w*l):int(w*r)]
+             h,w=a.shape[:2];s=min(1,720/max(h,w));w,h=round(w*s),round(h*s)
+             out.write(cv2.cvtColor(cv2.resize(a,(w,h),interpolation=cv2.INTER_AREA),cv2.COLOR_BGR2RGBA).tobytes());n+=1
+           if not n:continue
+           subprocess.run(['node','check-motion.mjs',str(w),str(h),str(n),str(i)],check=True)
+           a=np.fromfile(path,dtype='uint8',count=w*h*4).reshape(h,w,4)
+           a=cv2.cvtColor(a,cv2.COLOR_RGBA2BGR)
+           import json
+           m=json.load(open('/tmp/results.json'))
+           if m['seed']:
+            p=m['seed']
+            cv2.line(a,tuple(int(p['a'][k]) for k in 'xy'),tuple(int(p['b'][k]) for k in 'xy'),(0,0,255),3)
+           a=cv2.resize(a,(220,int(h*220/w)))
+           print("FRAME"+str(i)+"="+base64.b64encode(cv2.imencode('.jpg',a,[1,65])[1]).decode())
+          
           PY

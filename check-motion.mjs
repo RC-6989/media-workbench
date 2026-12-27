@@ -1,0 +1,19 @@
+import {openSync,readSync,writeFileSync} from 'node:fs';
+import {luminance,suggest,followBarrel,tip} from './dist/barrel.js';
+const [w,h,n,id]=process.argv.slice(2).map(Number);
+const fd=openSync('/tmp/test.rgb','r'),size=w*h*4;
+function read(i){const b=Buffer.alloc(size);readSync(fd,b,0,size,i*size);return b}
+const start=luminance(read(0)),seed=suggest(start,w,h);
+console.log("INFO detected",id,JSON.stringify(seed));
+const points=[];
+if(seed){
+ try{
+ const track=followBarrel(start,w,h,seed.a,seed.b,seed.diameter);
+ for(let i=0;i<n;i++){
+  const m=track(luminance(read(i)));
+  points.push(m.pose?[m.pose.a.x,m.pose.a.y,m.pose.b.x,m.pose.b.y].map(v=>+v.toFixed(1)):null);
+ }
+ }catch(e){console.log('ERR',e.message)}
+}
+console.log('RESULT',id,n,points.filter(Boolean).length);
+writeFileSync('/tmp/results.json',JSON.stringify({seed,points}));
