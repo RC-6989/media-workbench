@@ -1,3 +1,4 @@
+import {followBarrel} from './barrel.js';
 // Sparse pyramidal Lucas–Kanade flow on the shaft. The robust similarity fit
 // allows the apparent length to change when the pen tilts toward the camera.
 function pyramid(data,w,h){
@@ -83,10 +84,11 @@ function fit(matches,tolerance){
   x/=w;y/=w;dx/=w;dy/=w;
   return p=>({x:p.x+dx+alpha*(p.x-x)-beta*(p.y-y),y:p.y+dy+beta*(p.x-x)+alpha*(p.y-y)});
 }
-export function followMotion(gray,w,h,seed){
+function flowTracker(gray,w,h,seed){
   let prev=pyramid(gray,w,h),pose=seed;
   const d=seed.diameter,len=Math.hypot(seed.a.x-seed.b.x,seed.a.y-seed.b.y);
-  return gray=>{
+  return (gray,reset)=>{
+    if(reset){prev=pyramid(gray,w,h);pose=reset;return;}
     const next=pyramid(gray,w,h),{a,b}=pose;
     const dist=Math.hypot(b.x-a.x,b.y-a.y),u=(b.x-a.x)/dist,v=(b.y-a.y)/dist;
     const matches=[];
@@ -101,5 +103,30 @@ export function followMotion(gray,w,h,seed){
     if(length<.5*len||length>1.6*len)return {pose:null,reason:'missing'};
     prev=next;pose={a:A,b:B};
     return {pose,reason:'tracked',score:Math.min(1,matches.length/30)};
+  };
+}
+
+// Use incremental flow to handle out-of-plane tilt and the original template
+// to recover after blur. Avoid propagating a stationary background feature.
+export function followMotion(gray,w,h,seed){
+  const motion=flowTracker(gray,w,h,seed);
+  const reference=followBarrel(gray,w,h,seed.a,seed.b,seed.diameter);
+  const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+  let last=seed,lost=0;
+  return gray=>{
+    const optical=motion(gray);
+    if(optical.pose){
+      const p=optical.pose;
+      if(distance(last.a,p.a)<Math.max(w,h)*.19&&distance(last.b,p.b)<Math.max(w,h)*.19){
+        lost=0;last=p;return optical;
+      }
+    }
+    const match=reference(gray,last);
+    if(match.pose&&match.score>.68){
+      motion(gray,match.pose);last=match.pose;lost=0;
+      return match;
+    }
+    lost++;
+    return {pose:null,reason:'missing',score:match.score||0};
   };
 }

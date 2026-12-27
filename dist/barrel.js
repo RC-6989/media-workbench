@@ -137,7 +137,12 @@ export function followBarrel(initial,w,h,a,b,diameter=12,centered=false) {
     const dx=half*Math.cos(p.r),dy=half*Math.sin(p.r);
     return {a:{x:p.x-dx,y:p.y-dy}, b:{x:p.x+dx,y:p.y+dy}};
   }
-  return gray=>{
+  return (gray,hint=null)=>{
+    if(hint){
+      const {a,b}=hint;
+      last={x:(a.x+b.x)/2,y:(a.y+b.y)/2,r:Math.atan2(b.y-a.y,b.x-a.x)};
+      vx=vy=vr=0;
+    }
     const origin={x:last.x+vx,y:last.y+vy,r:last.r+vr};
     const span=Math.ceil(radius*(lost ? 1.65:1)/step);
     let pick=null,second=null;
