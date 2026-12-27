@@ -99,7 +99,7 @@ function steady(gray,w,h,seed){
   try{match=followBarrel(gray,w,h,a,b,seed.diameter);}catch{return;}
   return (gray,prediction)=>{
     const {pose,score}=match(gray,short(prediction));
-    if(!pose||score<.72)return;
+    if(!pose||score<.68)return;
     const {a,b}=pose;
     return {a,b:{x:a.x+(b.x-a.x)*len/span,y:a.y+(b.y-a.y)*len/span},score};
   };
@@ -108,7 +108,7 @@ function steady(gray,w,h,seed){
 function flowTracker(gray,w,h,seed){
   let prev=pyramid(gray,w,h),pose=seed;
   const d=seed.diameter,len=Math.hypot(seed.a.x-seed.b.x,seed.a.y-seed.b.y);
-  const direct=len<3*d||d>len*.14&&d>=32&&len>=5*d ? steady(gray,w,h,seed):null;
+  const direct=len<4*d ? steady(gray,w,h,seed):null;
   return (gray,reset)=>{
     if(reset){prev=pyramid(gray,w,h);pose=reset;return;}
     const next=pyramid(gray,w,h),{a,b}=pose;
@@ -123,8 +123,8 @@ function flowTracker(gray,w,h,seed){
     if(!apply&&!direct)return {pose:null,reason:'missing'};
     let A=apply?apply(a):a,B=apply?apply(b):b;
     if(direct){
-      const cap=direct(gray,{a:A,b:B});
-      if(!cap&&!apply)return {pose:null,reason:'missing'};
+      const cap=direct(gray,pose)||direct(gray,{a:A,b:B});
+      if(!cap&&(!apply||Math.hypot(A.x-a.x,A.y-a.y)>d*.85))return {pose:null,reason:'missing'};
       if(cap){
         const blend=(p,q,k)=>({x:p.x*(1-k)+q.x*k,y:p.y*(1-k)+q.y*k});
         const gain=apply?Math.min(.86,.25+(cap.score-.72)*2.2):1;
@@ -164,7 +164,7 @@ export function followMotion(gray,w,h,seed){
     if(rgba&&lost%4===1)previous=rgba;
     if(previous&&rgba&&lost%4===0){
       const next=locate([rgba,previous],w,h);
-      if(next){
+      if(next&&distance(next.a,last.a)<Math.min(w,h)*.18){
         const length=distance(next.a,next.b),base=distance(seed.a,seed.b);
         const cos=((next.a.x-next.b.x)*(last.a.x-last.b.x)+(next.a.y-next.b.y)*(last.a.y-last.b.y))/(length*distance(last.a,last.b));
         if(cos>.72&&length>base*.44&&length<base*1.85&&distance(next.a,last.a)<Math.hypot(w,h)*.32){
