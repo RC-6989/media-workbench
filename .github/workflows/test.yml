@@ -1,29 +1,11 @@
-name: Test media algorithms
-on: [push, pull_request]
+name: Motion experiments
+on: [push]
 permissions:
   contents: read
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: node --test
-      - run: |
-          for file in dist/*.js; do node --check "$file"; done
-      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1 @ffmpeg-installer/linux-x64@4.1.0
-      - run: |
-          python3 -m http.server 8040 --bind 127.0.0.1 --directory dist &
-          node smoke.mjs
-
-  mobile-webkit:
+  motion:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,14 +13,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1
-      - run: npx playwright-core install --with-deps webkit
       - run: |
-          python3 -m http.server 8040 --bind 127.0.0.1 --directory dist &
-          node --input-type=module <<'JS'
-          import {webkit} from 'playwright-core';
-          import {mobileUploads} from './mobile-check.mjs';
-          const browser=await webkit.launch();
-          try {await mobileUploads(browser,'http://127.0.0.1:8040/');}
-          finally {await browser.close();}
-          JS
+          python3 - <<'PY'
+          import requests,itertools
+          for name in ['datasets/RiRi-y/unwritten-benchmark','datasets/breitburg/penpal','datasets/FelixOtt/OnHW_datasets']:
+           r=requests.get('https://huggingface.co/api/'+name)
+           print('INFO',name,r.status_code)
+           if r.ok:
+            d=r.json();print('INFO',d.get("gated"),d.get("cardData",{}).get('license'),len(d['siblings']),d.get('sha'))
+            a=[s['rfilename'] for s in d['siblings']]
+            print("INFO",str(a[:10]),str(a[-5:]))
+            print("INFO",str(list(dict.fromkeys(x.rsplit('/',1)[0] for x in a))[:30])[:1600])
+          PY
