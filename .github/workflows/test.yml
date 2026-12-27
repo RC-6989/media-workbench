@@ -14,37 +14,9 @@ jobs:
         with:
           node-version: 24
       - run: |
-          pip -q install requests numpy opencv-python-headless
+          pip -q install requests opencv-python-headless numpy
+          export SAVE_POSES=1
           python3 - <<'PY'
-          import sys
-          sys.stdout.reconfigure(line_buffering=True)
-          import cv2,requests,numpy as np,base64,subprocess
-          urls=["https://video.twimg.com/amplify_video/2131981699231997952/vid/avc1/1536x1200/S3Ej-CFWayIJSpDf.mp4?tag=29","https://video.twimg.com/amplify_video/2131860984587513856/vid/avc1/896x1120/UDaJFgJ8EM8ZIrVU.mp4?tag=29","https://video.twimg.com/amplify_video/2131599483364605952/vid/avc1/1924x1080/oKVJdS6OhkDgy-iF.mp4?tag=29","https://video.twimg.com/amplify_video/2132156288263983120/vid/avc1/2160x1920/nPX_-v43EXCO3kc3.mp4?tag=29","https://raw.githubusercontent.com/RiRi-y/unwritten-benchmark/main/samples/live%3A%20above/above-1_muted.mp4","https://raw.githubusercontent.com/nedwalsch/penreader/main/samples/unwritten-why.webm"]
-          def frames(i):
-           u=urls[i]
-           path='/tmp/public'+str(i)+('.webm' if u.endswith('webm') else '.mp4')
-           r=requests.get(u,timeout=40)
-           if r.status_code!=200:
-            print("ERR",i,r.status_code)
-            return
-           open(path,'wb').write(r.content)
-           cap=cv2.VideoCapture(path);fps=cap.get(5)
-           print('INFO clip',i,len(r.content),cap.get(3),cap.get(4),fps,cap.get(7))
-           while True:
-            ok,a=cap.read()
-            if not ok: break
-            yield a,fps
-          # Only the camera view of the hand. Crop out captions, traces and writing.
-          crops=[(0,0,.558,.596),(0,.063,.49,.278),(0,.74,.312,.999),(.505,.002,1,.493),(0,0,1,.438),(0,0,1,.438)]
-          for i,(l,t,r,b) in enumerate(crops):
-           if i not in [0,1,2,3]:continue
-           path='/tmp/test.rgb'
-           with open(path,'wb') as out:
-            n=0
-            for j,(a,fps) in enumerate(frames(i)):
-             if j in [12,136,212]:
-              print("FULL"+str(i)+"="+base64.b64encode(cv2.imencode('.jpg',cv2.resize(a,(350,round(a.shape[0]*350/a.shape[1]))),[1,80])[1]).decode())
-             if j>212:break
-          
-          
+          import subprocess
+          subprocess.run(['python3','evaluation/videos.py'],check=True)
           PY
