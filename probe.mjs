@@ -51,7 +51,7 @@ export async function probe(page){
           err+=Math.abs(result.data[i]-orig.data[i]);flip+=Math.abs(result.data[i]-orig.data[result.data.length-4-i]);
         }
         console.log("PROBE error",name,4*err/result.data.length,4*flip/result.data.length);
-        if(seed===12&&name==="manuscript")show(name,result);
+        if(seed===273&&["sample","manuscript","street"].includes(name))show(name,result);
       }catch(e){console.log('PROBE',name,e.message);}
     }
   });

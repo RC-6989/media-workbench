@@ -14,16 +14,7 @@ export function split(src){
     const [w,h]=sizes(quad);
     const q=w>h?turn(quad):quad;
     const [W,H]=sizes(q);
-    // Sample inside the silhouette to avoid dark antialiased borders.
-    const inset=q.some(([x,y],i)=>x!==q[(i+1)%4][0]&&y!==q[(i+1)%4][1]) ? .95 : 0;
-    if(!inset)return project(src,q);
-    const tile=project(src,q.map(([x,y],i)=>{
-      const [u,v]=q[(i+1)%4],[a,b]=q.at(i-1);
-      const s=inset/Math.hypot(x-u,y-v),t=inset/Math.hypot(x-a,y-b);
-      return [x+s*(u-x)+t*(a-x),y+s*(v-y)+t*(b-y)];
-    }),[W,H]);
-    tile.bleed=1;
-    return tile;
+    return project(src,q,[W,H]);
   });
 }
 
@@ -164,7 +155,12 @@ export function arrange(tiles,photo=false){
     if(n%cols)continue;
     const rows=n/cols,aspect=cols*w/(rows*h);
     if(rows>1&&(aspect<.32||aspect>3.4))continue;
-    const result=rows===1&&n<=15?path(X):grid(X,Y,cols);
+    let result=rows===1&&n<=15?path(X):grid(X,Y,cols);
+    if(rows>1&&cols>1){
+      const transposed=grid(Y,X,rows);
+      if(transposed.score>result.score)result={score:transposed.score,
+        order:result.order.map((_,i)=>transposed.order[i%cols*rows+Math.floor(i/cols)])};
+    }
     const joins=2*n-cols-rows;
     const merit=result.score/Math.max(1,joins)**.62-.24*Math.abs(Math.log(aspect));
     if(!best||merit>best.merit)best={...result,cols,rows,merit};

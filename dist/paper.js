@@ -115,7 +115,11 @@ export function pieces({width:w,height:h,data:p}){
   const all=regions(mask,w,h,Math.max(64,w*h*.00028),true).filter(s=>Math.min(...sizes(s.quad))>=5);
   if(!all.length)return [];
   const large=all.filter(s=>s.area>=all[0].area*.17);
-  return large.filter(s=>s.area>=large[large.length>>1].area*.34);
+  const kept=large.filter(s=>s.area>=large[large.length>>1].area*.34);
+  if(key!==-1&&kept.length<=96)for(const s of kept){
+    s.quad=refine(s.quad,{width:w,height:h,data:p},[r/n,g/n,b/n]);
+  }
+  return kept;
 }
 
 // Score several paper masks by area, fill and edge support. Using the
@@ -242,4 +246,63 @@ export function finish(src,mode,cut=22){
     }
   }
   return out;
+}
+// An enclosing rectangle can include JPEG ringing and antialiasing. Sample
+// the edge from outside in, fit a robust line to the transition and intersect
+// neighboring lines. The narrowest side determines the maximum search depth.
+function refine(quad,src,bg){
+  const {width:w,height:h,data:p}=src;
+  function delta(x,y){
+    if(x<0||x>w-1||y<0||y>h-1)return 0;
+    const a=Math.floor(x),b=Math.floor(y),i=(a+w*b)*4;
+    const u=a===w-1?0:4,v=b===h-1?0:4*w,X=x-a,Y=y-b;
+    let sum=0;
+    for(let c=0;c<3;c++){
+      const k=i+c;
+      const value=(p[k]*(1-X)+p[k+u]*X)*(1-Y)+(p[k+v]*(1-X)+p[k+v+u]*X)*Y;
+      sum+=(value-bg[c])**2;
+    }
+    return Math.sqrt(sum);
+  }
+  const lines=quad.map(([x,y],i)=>{
+    const [X,Y]=quad[(i+1)%4],len=Math.hypot(X-x,Y-y);
+    const dx=(X-x)/len,dy=(Y-y)/len;
+    const depth=Math.max(2,Math.min(12,distance(quad[i],quad.at(i-1))*.22));
+    const points=[];
+    const n=Math.min(90,Math.max(10,Math.round(len*.6)));
+    for(let j=0;j<n;j++){
+      const t=.06+.88*(j+.5)/n;
+      const a=x+(X-x)*t,b=y+(Y-y)*t;
+      let best=-Infinity,offset;
+      for(let k=-3;k<depth;k+=.5){
+        const low=delta(a-dy*(k-.6),b+dx*(k-.6));
+        const high=delta(a-dy*(k+.6),b+dx*(k+.6));
+        const merit=(high-low)/(high+32)-low/85-.012*Math.max(0,k);
+        if(merit>best){best=merit;offset=k;}
+      }
+      if(best>.25)points.push([t,offset+.61]);
+    }
+    let start=0,slope=0;
+    if(points.length>n*.25){
+      const mid=a=>a.sort((a,b)=>a-b)[a.length>>1];
+      start=mid(points.map(p=>p[1]));
+      for(const limit of [3,1.25,.8]){
+        let sx=0,sy=0,xx=0,xy=0,m=0;
+        for(const [t,d] of points){
+          if(Math.abs(d-start-t*slope)>limit)continue;
+          sx+=t;sy+=d;xx+=t*t;xy+=t*d;m++;
+        }
+        if(m>4&&m*xx-sx*sx>.02*m*m){
+          slope=(m*xy-sx*sy)/(m*xx-sx*sx);
+          start=(sy-slope*sx)/m;
+        }
+      }
+    }
+    return [x-dy*start,y+dx*start,X-x-dy*slope,Y-y+dx*slope];
+  });
+  return lines.map(([x,y,a,b],i)=>{
+    const [X,Y,A,B]=lines.at(i-1),d=a*B-b*A;
+    const t=((X-x)*B-(Y-y)*A)/d;
+    return [x+t*a,y+t*b];
+  });
 }
