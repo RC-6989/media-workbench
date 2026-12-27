@@ -25,6 +25,9 @@ export async function probe(page){
       show(key,key==="receipt"?result:finish(result,'ink'));
     }
     for(const [name,src,cols,rows,rotated,light] of [
+      ["book","/samples/manuscript.jpg",6,2,true,false],
+      ["long","/samples/cyclists.jpg",15,1,true,false],
+      ["slope","/peak.jpg",8,3,true,false],
       ["sample","/peak.jpg",4,2,true,false],
       ["manuscript","/samples/manuscript.jpg",8,1,true,false],
       ["street","/samples/cyclists.jpg",6,2,true,false],
@@ -47,7 +50,7 @@ export async function probe(page){
           err+=Math.abs(result.data[i]-orig.data[i]);flip+=Math.abs(result.data[i]-orig.data[result.data.length-4-i]);
         }
         console.log("PROBE error",name,4*err/result.data.length,4*flip/result.data.length);
-        show(name,result);
+        if(name!=="page"&&name!=="traffic"&&name!=="sample")show(name,result);
       }catch(e){console.log('PROBE',name,e.message);}
     }
   });

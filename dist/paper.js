@@ -18,7 +18,7 @@ export function project(src,quad,dimensions=sizes(quad)){
 
 // Reduce the convex envelope of a component to its four dominant vertices.
 // Only the two outermost samples on each scanline can belong to the hull.
-function shape(left,right,top,bottom){
+function shape(left,right,top,bottom,boxes){
   const hull=[];
   function push(x,y,min){
     const p=[x,y];
@@ -28,6 +28,24 @@ function shape(left,right,top,bottom){
   for(let y=top;y<=bottom;y++)push(right[y],y,0);
   const min=hull.length-1;
   for(let y=bottom;y>=top;y--)push(left[y],y,min);
+  if(boxes){
+    let best=Infinity,box;
+    for(let i=0;i<hull.length;i++){
+      const [x,y]=hull[i],[X,Y]=hull.at(i-1),d=Math.hypot(X-x,Y-y);
+      if(!d)continue;
+      const a=(X-x)/d,b=(Y-y)/d;
+      let u=Infinity,U=-Infinity,v=Infinity,V=-Infinity;
+      for(const [m,n] of hull){
+        const s=m*a+n*b,t=n*a-m*b;
+        u=Math.min(u,s);v=Math.min(v,t);U=Math.max(U,s);V=Math.max(V,t);
+      }
+      if((U-u)*(V-v)<best){
+        best=(U-u)*(V-v);
+        box=[[u,v],[U,v],[U,V],[u,V]].map(([s,t])=>[s*a-t*b,s*b+t*a]);
+      }
+    }
+    if(box)hull.splice(0,hull.length,...box);
+  }
   while(hull.length>4){
     let least=Infinity,idx=0;
     for(let i=0;i<hull.length;i++){
@@ -42,7 +60,7 @@ function shape(left,right,top,bottom){
   return hull.slice(k).concat(hull.slice(0,k));
 }
 
-function regions(mask,w,h,minimum){
+function regions(mask,w,h,minimum,boxes=false){
   const queue=new Int32Array(mask.length),left=new Int32Array(h),right=new Int32Array(h);
   const list=[];
   for(let i=0;i<mask.length;i++){
@@ -59,7 +77,7 @@ function regions(mask,w,h,minimum){
       if(mask[k+w]){mask[k+w]=0;queue[n++]=k+w;}
     }
     if(n<minimum||bottom-top<2)continue;
-    const quad=shape(left,right,top,bottom);
+    const quad=shape(left,right,top,bottom,boxes);
     if(!quad)continue;
     const a=area(quad),fill=n/a;
     if(fill<.46||fill>1.45)continue;
@@ -94,7 +112,7 @@ export function pieces({width:w,height:h,data:p}){
     const j=i*4;
     mask[i]=p[j+3]>128&&(key===-1||(p[j]-r/n)**2+(p[j+1]-g/n)**2+(p[j+2]-b/n)**2>threshold**2);
   }
-  const all=regions(mask,w,h,Math.max(64,w*h*.00028)).filter(s=>Math.min(...sizes(s.quad))>=5);
+  const all=regions(mask,w,h,Math.max(64,w*h*.00028),true).filter(s=>Math.min(...sizes(s.quad))>=5);
   if(!all.length)return [];
   const large=all.filter(s=>s.area>=all[0].area*.17);
   return large.filter(s=>s.area>=large[large.length>>1].area*.34);

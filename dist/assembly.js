@@ -15,7 +15,7 @@ export function split(src){
     const q=w>h?turn(quad):quad;
     const [W,H]=sizes(q);
     // Sample inside the silhouette to avoid dark antialiased borders.
-    const inset=q.some(([x,y],i)=>x!==q[(i+1)%4][0]&&y!==q[(i+1)%4][1])?1.2:0;
+    const inset=q.some(([x,y],i)=>x!==q[(i+1)%4][0]&&y!==q[(i+1)%4][1])?.95:0;
     if(!inset)return project(src,q);
     return project(src,q.map(([x,y],i)=>{
       const [u,v]=q[(i+1)%4],[a,b]=q.at(i-1);
@@ -74,18 +74,27 @@ function edge(tile,side,reverse,n,inset){
   }
   return values;
 }
-function difference(a,b){
+function difference(a,b,shift=0){
   let d=0;
-  for(let i=0;i<a.length;i+=6)for(let k=i;k<i+3;k++){
-    const jump=a[k]-b[k],continuation=2*jump-a[k+3]+b[k+3];
-    d+=Math.abs(jump)+.22*Math.abs(continuation);
+  for(let i=Math.max(0,-shift);i<a.length-Math.max(0,shift);i+=6)for(let k=i;k<i+3;k++){
+    const jump=a[k]-b[k+shift],continuation=2*jump-a[k+3]+b[k+shift+3];
+    d+=Math.abs(jump)+.14*Math.abs(continuation);
   }
-  return d/(a.length/2);
+  return d/((a.length-Math.abs(shift))/2);
+}
+function align(a,b){
+  let best=difference(a,b);
+  const radius=Math.min(4,Math.floor(a.length/330));
+  for(let k=1;k<=radius;k++)for(const dir of [-1,1]){
+    const score=difference(a,b,k*6*dir)*(1+.025*k);
+    if(score<best)best=score;
+  }
+  return best;
 }
 function scores(variants,side){
   const m=variants.length;
   const raw=variants.map((a,i)=>Float64Array.from(variants,(b,j)=>
-    i>>1===j>>1?Infinity:difference(a[side+1],b[side])));
+    i>>1===j>>1?Infinity:align(a[side+1],b[side])));
   const middle=raw.map(row=>median(Array.from(row).filter(Number.isFinite)));
   // Normalize for sparsely printed paper. Blank joins supply little evidence.
   return raw.map((row,i)=>Float64Array.from(row,(d,j)=>{
@@ -146,13 +155,13 @@ export function arrange(tiles,photo=false){
   const w=median(tiles.map(t=>t.width)),h=median(tiles.map(t=>t.height));
   if(tiles.some(t=>Math.min(t.width,t.height)<5))throw Error('Use a higher resolution photo.');
   const variants=Array.from({length:2*n},(_,i)=>[0,1,2,3].map(side=>
-    edge(tiles[i>>1],side,i%2,Math.min(side<2?h:w,Math.min(800,Math.floor(15000/n))),photo?1:0)));
+    edge(tiles[i>>1],side,i%2,Math.min(side<2?h:w,Math.min(800,Math.floor(15000/n))),0)));
   const X=scores(variants,0),Y=scores(variants,2);
   let best=null;
   for(let cols=1;cols<=n;cols++){
     if(n%cols)continue;
     const rows=n/cols,aspect=cols*w/(rows*h);
-    if(rows>1&&(aspect<.16||aspect>6))continue;
+    if(rows>1&&(aspect<.32||aspect>3.4))continue;
     const result=rows===1&&n<=15?path(X):grid(X,Y,cols);
     const joins=2*n-cols-rows;
     const merit=result.score/Math.max(1,joins)**.62-.24*Math.abs(Math.log(aspect));
