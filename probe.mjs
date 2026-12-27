@@ -38,7 +38,16 @@ export async function probe(page){
         const tiles=split(input);
         const a=arrange(tiles,true);
         console.log('PROBE',name,JSON.stringify(a),tiles.map(t=>t.width+'x'+t.height).join(' '));
-        show(name,stitch(tiles,a));
+        const result=stitch(tiles,a);
+        const srcCanvas=document.createElement('canvas');srcCanvas.width=result.width;srcCanvas.height=result.height;
+        srcCanvas.getContext('2d').drawImage(pic,0,0,result.width,result.height);
+        const orig=pixels(srcCanvas);
+        let err=0,flip=0;
+        for(let i=0;i<result.data.length;i+=4){
+          err+=Math.abs(result.data[i]-orig.data[i]);flip+=Math.abs(result.data[i]-orig.data[result.data.length-4-i]);
+        }
+        console.log("PROBE error",name,4*err/result.data.length,4*flip/result.data.length);
+        show(name,result);
       }catch(e){console.log('PROBE',name,e.message);}
     }
   });

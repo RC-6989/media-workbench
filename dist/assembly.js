@@ -12,7 +12,16 @@ export function split(src){
   if(shapes.length>96)throw Error('Use up to 96 separate pieces from one page.');
   return shapes.map(({quad})=>{
     const [w,h]=sizes(quad);
-    return project(src,w>h?turn(quad):quad);
+    const q=w>h?turn(quad):quad;
+    const [W,H]=sizes(q);
+    // Sample inside the silhouette to avoid dark antialiased borders.
+    const inset=q.some(([x,y],i)=>x!==q[(i+1)%4][0]&&y!==q[(i+1)%4][1])?1.2:0;
+    if(!inset)return project(src,q);
+    return project(src,q.map(([x,y],i)=>{
+      const [u,v]=q[(i+1)%4],[a,b]=q.at(i-1);
+      const s=inset/Math.hypot(x-u,y-v),t=inset/Math.hypot(x-a,y-b);
+      return [x+s*(u-x)+t*(a-x),y+s*(v-y)+t*(b-y)];
+    }),[W,H]);
   });
 }
 

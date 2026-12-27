@@ -82,9 +82,17 @@ export function pieces({width:w,height:h,data:p}){
   for(let y=0;y<h;y++){vote(4*y*w);vote(4*((y+1)*w-1));}
   const [n,r,g,b,key]=[...bins.values()].sort((a,b)=>b[0]-a[0])[0];
   const mask=new Uint8Array(w*h);
+  const noise=[];
+  for(let x=0;x<w;x++)for(const y of [0,h-1]){
+    const k=(y*w+x)*4;
+    noise.push(Math.hypot(p[k]-r/n,p[k+1]-g/n,p[k+2]-b/n));
+  }
+  noise.sort((a,b)=>a-b);
+  const threshold=Math.min(65,Math.max(7,noise[Math.floor(noise.length*.84)]*2.8));
+
   for(let i=0;i<mask.length;i++){
     const j=i*4;
-    mask[i]=p[j+3]>128&&(key===-1||(p[j]-r/n)**2+(p[j+1]-g/n)**2+(p[j+2]-b/n)**2>48**2);
+    mask[i]=p[j+3]>128&&(key===-1||(p[j]-r/n)**2+(p[j+1]-g/n)**2+(p[j+2]-b/n)**2>threshold**2);
   }
   const all=regions(mask,w,h,Math.max(64,w*h*.00028)).filter(s=>Math.min(...sizes(s.quad))>=5);
   if(!all.length)return [];
@@ -123,7 +131,38 @@ export function page(src){
       if(score>best){best=score;found=quad.map(pair=>pair.map(v=>v*stride));}
     }
   }
-  return found;
+  // Search for partial edges missed where the page is occluded. A line
+  // supported along most of its length can extrapolate a covered corner.
+  if(!found)return null;
+  const lines=found.map(([x0,y0],j)=>{
+    let [x1,y1]=found[(j+1)%4];
+    x0/=stride;y0/=stride;x1/=stride;y1/=stride;
+    const len=Math.hypot(x1-x0,y1-y0),dx=(y0-y1)/len,dy=(x1-x0)/len;
+    const sample=(x,y)=>tone[Math.max(0,Math.min(h-1,Math.round(y)))*w+Math.max(0,Math.min(w-1,Math.round(x)))];
+    let score=-Infinity,result;
+    const range=Math.round(Math.min(80,len*.29));
+    function test(u,v){
+      const x=x0+u*dx,y=y0+u*dy,X=x1+v*dx,Y=y1+v*dy;
+      let s=-.035*(Math.abs(u)+Math.abs(v));
+      for(let k=1;k<48;k++){
+        const a=x+(X-x)*k/48,b=y+(Y-y)*k/48;
+        const delta=sample(a+dx*2,b+dy*2)-sample(a-dx*2,b-dy*2);
+        s+=Math.max(0,Math.min(1,delta/48));
+      }
+      if(s>score){score=s;result=[x,y,X-x,Y-y,u,v];}
+    }
+    test(0,0);
+    for(let i=-range;i<=range;i+=2)for(let k=-range;k<=range;k+=2)test(i,k);
+    const [,,,,u,v]=result;
+    for(let i=u-2;i<=u+2;i+=.5)for(let k=v-2;k<=v+2;k+=.5)test(i,k);
+    return result;
+  });
+  const refined=lines.map(([x,y,dx,dy],i)=>{
+    const [X,Y,DX,DY]=lines.at(i-1),d=dx*DY-dy*DX;
+    const t=((X-x)*DY-(Y-y)*DX)/d;
+    return [Math.max(0,Math.min(src.width-1,(x+t*dx)*stride)),Math.max(0,Math.min(src.height-1,(y+t*dy)*stride))];
+  });
+  return area(refined)>0 && refined.every((p,i)=>distance(p,found[i])<Math.max(w,h)*stride*.19)?refined:found;
 }
 
 // A separable grayscale closing estimates the local paper underneath
