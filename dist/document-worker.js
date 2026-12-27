@@ -1,10 +1,10 @@
 import {page,project,flatten,corners} from "./paper.js";
-import {split,arrange,stitch} from "./assembly.js";
+import {split,arrange,stitch,upright} from "./assembly.js";
 self.onmessage=({data:{id,images,quad}})=>{
   try{
     const src=images[0];
     if(id==="strip"){
-      const tiles=images.length>1?images:split(src);
+      const tiles=images.length>1?images.map(upright):split(src);
       const plan=arrange(tiles);
       const clean=stitch(tiles,plan);
       const meta=tiles.length+" pieces · "+plan.cols+" × "+plan.rows;

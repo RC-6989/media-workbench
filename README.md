@@ -61,4 +61,6 @@ node --test
 
 GitHub Actions runs Chrome against each sample, checks exports and mobile layout, reopens a track and exercises perspective correction. Tests include rotated tracks, mirrored pages, partial shafts, missing frames and a moving point. Synthetic fixtures provide known coordinates for measuring error. Real recordings are checked separately and have no universal accuracy score.
 
+The browser checks compare reconstructed pixels with six source images across 44 trials, including JPEG recompression and rotated pieces. They also test separate strips, check a photographed receipt against annotated corners and verify transparency on a manuscript. Three projected pages with known geometry test shadow removal and stroke retention. These controlled tests do not measure performance on piles of physical shreds.
+
 [Research notes](RESEARCH.md) discuss the model demonstrations that inspired the project. [Sample credits](SAMPLES.md) include source links, licenses and adaptations.

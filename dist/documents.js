@@ -9,7 +9,7 @@ export function documents(id,root){
     <div class=row><input type=file accept="image/*" hidden ${many?"multiple":""}>
     <button class=primary data-open>${many?"Choose photos":"Choose photo"}</button>
     <button data-example>Try sample</button></div>
-    <p>${many?"Photograph one set of separate pieces on a plain, contrasting surface, or select cropped pieces together.":"Photograph the whole page on a contrasting surface. You can also paste an image."}</p>
+    <p>${many?"Use one overhead photo of separated strips or rectangular pieces on a contrasting surface. You can also select individual crops together.":"Photograph the whole page on a contrasting surface. You can also paste an image."}</p>
   </div>
   <p role=status data-state></p>
   <section hidden class="document-result">

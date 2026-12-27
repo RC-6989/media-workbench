@@ -4,15 +4,14 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({hasTouch:true});
   page.setDefaultTimeout(30000);
   page.on('pageerror',e=>console.log('Browser exception',e.stack));
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')console.log('Browser',m.text())});
   await page.goto('http://127.0.0.1:8040/');
-  page.on('console',m=>{if(/^(PHOTO|PROBE)/.test(m.text()))console.log(m.text());});
-  await (await import("./probe.mjs")).probe(page);
+
   const links = await page.locator('.card a').evaluateAll(a => a.map(el => el.hash));
   assert.deepEqual(links,["#pen","#strip","#scan","#ink","#diff","#cuts"]);
   await page.setViewportSize({width:390,height:844});
@@ -94,7 +93,7 @@ try {
       const box=await source.boundingBox();
       assert.ok(Math.abs(box.width/box.height-360/640)<.015,'Keep tap coordinates aligned with portrait footage '+JSON.stringify(box));
       await mount.locator('[data-feature]').click();
-      await source.click({position:{x:box.width*.70,y:box.height*.24}});
+      await source.tap({position:{x:box.width*.70,y:box.height*.24}});
       await mount.getByText(/Point selected/).waitFor();
       console.log("Portrait source",JSON.stringify(box));
     }
@@ -114,20 +113,21 @@ try {
   assert.ok(await page.evaluate(()=>document.body.scrollWidth <= innerWidth));
 
   assert.deepEqual(errors,[]);
+  await (await import('./documents-check.mjs')).checkDocuments(page);
   if (process.env.GITHUB_REF === 'refs/heads/main') {
-    const live = await browser.newPage();
+    const live = await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
     await live.goto('https://media-workbench-rust.vercel.app/');
     await live.locator('.card').first().waitFor();
     assert.equal(await live.locator('.card').count(),6);
     await live.locator('a[href="#pen"]').click();
     await live.locator('[data-demo]').waitFor();
     assert.equal(live.url(), 'https://media-workbench-rust.vercel.app/#pen');
-    await live.locator('[data-demo]').click();
+    await live.locator('[data-demo]').tap();
     await live.locator('[data-post]').waitFor();
     for(const id of ["strip","scan","ink"]){
       await live.getByRole("link",{name:"All tools",exact:true}).click();
       await live.locator('a[href="#'+id+'"]').click();
-      await live.locator('[data-example]').click();
+      await live.locator('[data-example]').tap();
       await live.locator('.document-result [data-save]').waitFor();
     }
     console.log('Public deployment verified');

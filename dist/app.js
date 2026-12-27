@@ -22,7 +22,7 @@ const tools = [
   [
     "strip",
     "Document reassembly",
-    "Rebuild a page or photo from separated strips or cross-cut pieces.",
+    "Rebuild a page or photo from separated strips or rectangular pieces.",
     "Documents"
   ],
   [
