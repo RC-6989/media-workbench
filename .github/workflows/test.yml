@@ -14,14 +14,35 @@ jobs:
         with:
           node-version: 24
       - run: |
+          pip -q install pyarrow requests
           python3 - <<'PY'
-          import requests,itertools
-          for name in ['datasets/RiRi-y/unwritten-benchmark','datasets/breitburg/penpal','datasets/FelixOtt/OnHW_datasets']:
-           r=requests.get('https://huggingface.co/api/'+name)
-           print('INFO',name,r.status_code)
-           if r.ok:
-            d=r.json();print('INFO',d.get("gated"),d.get("cardData",{}).get('license'),len(d['siblings']),d.get('sha'))
-            a=[s['rfilename'] for s in d['siblings']]
-            print("INFO",str(a[:10]),str(a[-5:]))
-            print("INFO",str(list(dict.fromkeys(x.rsplit('/',1)[0] for x in a))[:30])[:1600])
+          import requests,re
+          for u in ['https://unwritten-benchmark.github.io/','https://api.github.com/repos/unwritten-benchmark/unwritten-benchmark.github.io/git/trees/main?recursive=1','https://huggingface.co/datasets/RiRi-y/unwritten-benchmark/resolve/main/metadata_Live_Words.csv']:
+           try:
+            r=requests.get(u,timeout=8);print('INFO',u,r.status_code,len(r.content),r.text[:110])
+            if 'trees/' in u:print('INFO',str([v['path'] for v in r.json().get('tree',[]) if v['path'].endswith('.mp4')][:30]))
+            else: print("INFO",str(re.findall(r'(?:href|src)="(.*?)"',r.text))[:1400])
+           except Exception as e:print('ERR',str(e)[:170])
+          import requests,os
+          src="https://huggingface.co/datasets/breitburg/penpal/resolve/8dd7247be2b7027a7451d44592044a9721be43e4/train.parquet"
+          import pyarrow.parquet as pq
+          def fetch():
+           r=requests.get(src,headers={'Range':'bytes=-65536'},stream=True,timeout=50)
+           print('INFO header',r.status_code,r.headers.get('content-range'))
+           if r.status_code==206:
+            size=int(r.headers['content-range'].split('/')[-1])
+            with open('/tmp/p.parquet','wb') as f:
+             f.seek(size-65536);f.write(r.content)
+            d=pq.ParquetFile('/tmp/p.parquet')
+            print('INFO groups',d.num_row_groups,d.metadata.row_group(0).num_rows,d.metadata.row_group(0).total_byte_size)
+            with open('/tmp/p.parquet','r+b') as f:
+             f.write(requests.get(src+'?download=true',headers={'Range':'bytes=0-165000000'},timeout=90).content)
+           else:
+            r.raise_for_status()
+            with open('/tmp/p.parquet','wb') as f:
+             for chunk in r.iter_content(1024*1024): f.write(chunk)
+           return pq.ParquetFile('/tmp/p.parquet')
+          d=fetch()
+          print('INFO',str(d.schema).replace('\n',' '))
+          print('INFO',str(d.read_row_group(0,columns=['text','strokes']).slice(0,1).to_pylist())[:750])
           PY
