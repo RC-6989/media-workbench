@@ -14,32 +14,16 @@ jobs:
         with:
           node-version: 24
       - run: |
-          pip -q install requests pyarrow
+          pip -q install requests
           python3 - <<'PY'
           import requests
-          for u in ['https://api.github.com/search/repositories?q=unwritten-benchmark','https://api.github.com/search/repositories?q=handwriting+video+pen+tracking','https://api.github.com/search/repositories?q=pen+tracking+handwriting+video+astra']:
-           r=requests.get(u)
-           print("INFO",u,r.status_code,[d['full_name'] for d in r.json().get("items",[])][:15])
-          import requests,os
-          src="https://huggingface.co/datasets/breitburg/penpal/resolve/8dd7247be2b7027a7451d44592044a9721be43e4/train.parquet"
-          import pyarrow.parquet as pq
-          def fetch():
-           r=requests.get(src,headers={'Range':'bytes=-8388608'},stream=True,timeout=50)
-           print('INFO header',r.status_code,r.headers.get('content-range'))
-           if r.status_code==206:
-            size=int(r.headers['content-range'].split('/')[-1])
-            with open('/tmp/p.parquet','wb') as f:
-             f.seek(size-8388608);f.write(r.content)
-            d=pq.ParquetFile('/tmp/p.parquet')
-            print('INFO groups',d.num_row_groups,d.metadata.row_group(0).num_rows,d.metadata.row_group(0).total_byte_size)
-            with open('/tmp/p.parquet','r+b') as f:
-             f.write(requests.get(src+'?download=true',headers={'Range':'bytes=0-165000000'},timeout=90).content)
-           else:
-            r.raise_for_status()
-            with open('/tmp/p.parquet','wb') as f:
-             for chunk in r.iter_content(1024*1024): f.write(chunk)
-           return pq.ParquetFile('/tmp/p.parquet')
-          d=fetch()
-          print('INFO',str(d.schema).replace('\n',' '))
-          print('INFO',str(d.read_row_group(0,columns=['text','strokes']).slice(0,1).to_pylist())[:750])
+          for repo in ['RiRi-y/unwritten-benchmark','KrutarthSuthar/Handwriting_Motion_Tracer','KyuubiKen/PenLab','nedwalsch/penreader']:
+           r=requests.get('https://api.github.com/repos/'+repo+'/git/trees/HEAD?recursive=1')
+           files=r.json().get('tree',[])
+           print('INFO',repo,r.status_code,[(x['path'],x.get('size')) for x in files if x['path'].lower().endswith(('.mp4','.mov','.webm','.avi'))][:17],len(files))
+          for path in ['hqmank/status/2131982229488492833','saad_im5/status/2131861614479769869','techguyver/status/2131599554143510807','skalskip92/status/2132156440534270400']:
+           try:
+            r=requests.get("https://api.fxtwitter.com/"+path,timeout=10)
+            print("INFO",path,r.status_code,[v.get('url') for v in r.json()['tweet'].get('media',{}).get('videos',[])])
+           except Exception as e:print("ERR",path,r.status_code,str(e)[:100])
           PY
