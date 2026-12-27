@@ -74,6 +74,33 @@ export async function mobileUploads(browser,origin){
     console.log("Mobile verified",id,download.suggestedFilename(),data.length);
     await page.getByRole('link',{name:'All tools',exact:true}).tap();
   }
+  // Exercise the automatic workflow without a seed, a calibration gesture
+  // or a time selection. Check the worker response and both download types.
+  await page.locator('.card a[href="#pen"]').tap();
+  const root=page.locator('#mount');
+  if(origin.startsWith("https:")){
+    await root.locator('[data-hidden-demo]').tap();
+  }else{
+    const buffer=await readFile('dist/samples/pen-motion.mp4');
+    await root.locator('input[type=file]').setInputFiles({name:"random-recording.mp4",mimeType:"video/mp4",buffer});
+    await root.locator('[data-analyze]').tap();
+  }
+  await root.locator('[data-post]').waitFor({timeout:45000}).catch(async e=>{
+    console.log("Automatic analysis error",await root.innerText());throw e;
+  });
+  await page.waitForFunction(()=>{
+    const e=document.querySelector('[data-words]');
+    return e&&e.textContent&&!e.textContent.includes('Reading pen');
+  });
+  const words=await root.locator('[data-words]').innerText();
+  assert.doesNotMatch(words,/model could not load/);
+  const quality=await root.locator('[data-quality]').innerText();
+  console.log("Automatic analysis",quality,words.replaceAll("\n"," "));
+  assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
+  assert.ok(parseInt(quality)>100);
+  assert.match(words,/\bwhy\b/i);
+  const [csv]=await Promise.all([page.waitForEvent('download'),root.locator('[data-csv]').tap()]);
+  assert.ok((await readFile(await csv.path(),'utf8')).includes('time_s,x_px,y_px'));
   assert.deepEqual(errors,[]);
   await page.close();
 }

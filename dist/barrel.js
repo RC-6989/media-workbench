@@ -115,14 +115,17 @@ export function followBarrel(initial,w,h,a,b,diameter=12,centered=false) {
     points.forEach((p,i)=>{dx[i]=p.s;dy[i]=p.t;target[i]=(p.value-mean)/norm;});
     return (gray,x,y,r)=>{
       const u=Math.cos(r),v=Math.sin(r);
-      let sum=0,sq=0,cross=0;
+      let sum=0,sq=0,cross=0,ts=0,tt=0,count=0;
       for(let k=0;k<n;k++){
         const f=bilinear(gray,w,h,x+dx[k]*u-dy[k]*v,y+dx[k]*v+dy[k]*u);
-        if(!Number.isFinite(f))return -1;
+        if(!Number.isFinite(f))continue;
+        count++;ts+=target[k];tt+=target[k]*target[k];
         sum+=f;sq+=f*f;cross+=target[k]*f;
       }
-      const power=sq-sum*sum/n;
-      return power>n*25 ? cross/Math.sqrt(power) : -1;
+      // Recompute both means on the visible intersection near a frame boundary.
+      if(count<n*.61)return -1;
+      const power=sq-sum*sum/count,energy=tt-ts*ts/count;
+      return power>count*25&&energy>.08 ? (cross-sum*ts/count)/Math.sqrt(power*energy)-.09*(1-count/n) : -1;
     };
   }
   const fast=template(7,5), precise=template(23,11);
@@ -134,7 +137,12 @@ export function followBarrel(initial,w,h,a,b,diameter=12,centered=false) {
     const dx=half*Math.cos(p.r),dy=half*Math.sin(p.r);
     return {a:{x:p.x-dx,y:p.y-dy}, b:{x:p.x+dx,y:p.y+dy}};
   }
-  return gray=>{
+  return (gray,hint=null)=>{
+    if(hint){
+      const {a,b}=hint;
+      last={x:(a.x+b.x)/2,y:(a.y+b.y)/2,r:Math.atan2(b.y-a.y,b.x-a.x)};
+      vx=vy=vr=0;
+    }
     const origin={x:last.x+vx,y:last.y+vy,r:last.r+vr};
     const span=Math.ceil(radius*(lost ? 1.65:1)/step);
     let pick=null,second=null;
