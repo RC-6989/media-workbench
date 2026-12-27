@@ -18,11 +18,6 @@ jobs:
           for file in dist/*.js; do node --check "$file"; done
       - run: npm install --no-save --ignore-scripts playwright-core@1.56.1 @ffmpeg-installer/linux-x64@4.1.0
       - run: |
-          curl -fsSL --retry 2 'https://raw.githubusercontent.com/nedwalsch/penreader/main/samples/unwritten-why.webm' -o /tmp/camera.mp4
-          node_modules/@ffmpeg-installer/linux-x64/ffmpeg -loglevel error -i /tmp/camera.mp4 -vf crop=1080:840:0:0,scale=720:560 -an -r 30 -c:v libx264 -crf 20 /tmp/hand.mp4
-          stat -c %s /tmp/hand.mp4
-          base64 -w 3000 /tmp/hand.mp4 | sed 's/^/CLIPDATA/'
-          export MOTION_CLIP=/tmp/hand.mp4
           python3 -m http.server 8040 --bind 127.0.0.1 --directory dist &
           node smoke.mjs
 
@@ -36,12 +31,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1 @ffmpeg-installer/linux-x64@4.1.0
+      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1
       - run: npx playwright-core install --with-deps webkit
       - run: |
-          curl -fsSL --retry 2 'https://raw.githubusercontent.com/nedwalsch/penreader/main/samples/unwritten-why.webm' -o /tmp/camera.mp4
-          node_modules/@ffmpeg-installer/linux-x64/ffmpeg -loglevel error -i /tmp/camera.mp4 -vf crop=1080:840:0:0,scale=720:560 -an -r 30 -c:v libx264 -crf 20 /tmp/hand.mp4
-          export MOTION_CLIP=/tmp/hand.mp4
           python3 -m http.server 8040 --bind 127.0.0.1 --directory dist &
           node --input-type=module <<'JS'
           import {webkit} from 'playwright-core';

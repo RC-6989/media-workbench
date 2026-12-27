@@ -16,7 +16,7 @@ const tools = [
   [
     "pen",
     "Pen motion tracer",
-    "Reconstruct strokes from a visible nib, grip or pen barrel.",
+    "Trace a moving pen and estimate English words, even when the tip is hidden.",
     "Video"
   ],
   [

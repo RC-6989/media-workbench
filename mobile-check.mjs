@@ -78,9 +78,13 @@ export async function mobileUploads(browser,origin){
   // or a time selection. Check the worker response and both download types.
   await page.locator('.card a[href="#pen"]').tap();
   const root=page.locator('#mount');
-  const file=process.env.MOTION_CLIP||'dist/samples/lettering.mp4';
-  await root.locator('input[type=file]').setInputFiles(file);
-  await root.locator('[data-analyze]').tap();
+  if(origin.startsWith("https:")){
+    await root.locator('[data-hidden-demo]').tap();
+  }else{
+    const buffer=await readFile('dist/samples/pen-motion.mp4');
+    await root.locator('input[type=file]').setInputFiles({name:"random-recording.mp4",mimeType:"video/mp4",buffer});
+    await root.locator('[data-analyze]').tap();
+  }
   await root.locator('[data-post]').waitFor({timeout:45000}).catch(async e=>{
     console.log("Automatic analysis error",await root.innerText());throw e;
   });
@@ -93,7 +97,8 @@ export async function mobileUploads(browser,origin){
   const quality=await root.locator('[data-quality]').innerText();
   console.log("Automatic analysis",quality,words.replaceAll("\n"," "));
   assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
-  assert.ok(parseInt(quality)>30);
+  assert.ok(parseInt(quality)>100);
+  assert.match(words,/\bwhy\b/i);
   const [csv]=await Promise.all([page.waitForEvent('download'),root.locator('[data-csv]').tap()]);
   assert.ok((await readFile(await csv.path(),'utf8')).includes('time_s,x_px,y_px'));
   assert.deepEqual(errors,[]);

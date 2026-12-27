@@ -176,6 +176,7 @@ export function pen(id, root) {
       <div class="row"><button class="primary" data-open>Choose video</button>
       <button data-import>Open CSV</button><button data-demo>Try sample</button></div>
       <p data-file>Choose a recording, then tap Analyze video. No setup movements needed.</p>
+      <button data-hidden-demo>Try hidden handwriting</button>
     </div>
     <details class="pen-guide"><summary>How to get a clearer reading</summary>
       <p>Use a steady close-up of one word. Keep the upper shaft, grip and hand in frame. The tip and writing can be hidden. Strong blur, an edge-on camera and a pen moving out of view can make the result unreadable.</p>
@@ -225,7 +226,7 @@ export function pen(id, root) {
           <label>Start (s) <input data-start type=number value=0 min=0 step=".001"></label>
           <label>End (s) <input data-end type=number min=0 step=".001"></label>
           <label>Samples/s <select data-fps><option>12</option><option>24</option><option selected>30</option><option>60</option></select></label>
-          <button class=primary data-run>Trace pen</button>
+          <button data-run>Trace selection</button>
           <button data-stop hidden>Stop</button>
         </div>
         <div class="row trim-here"><button data-in>Start here</button><button data-out>End here</button><button data-full>Reset range</button></div>
@@ -251,8 +252,9 @@ export function pen(id, root) {
             <p>For a fixed camera, mark a rectangle on the writing surface, such as the page itself. Use the writer’s left and right. The rectangle should surround the writing.</p>
             <div class=row><label>Width ÷ height <input data-ratio type=number min=".1" max="10" step=".01" value=".77"></label>
             <button data-map>Mark corners</button><button data-unmap disabled>Clear corners</button></div>
+            <details><summary>Older guided recordings</summary>
             <p>Optional for clips recorded with a reference rectangle. Hold the pen briefly at each corner clockwise from the upper left, then at the first letter.</p>
-            <button data-calibrate>Use five pauses</button><p data-calstatus role=status></p>
+            <button data-calibrate>Use five pauses</button><p data-calstatus role=status></p></details>
           </details>
           <div class="trace-sliders">
             <label>Rotation <input data-angle type=range min=-180 max=180 step=1 value=0><output data-degrees></output></label>
@@ -552,7 +554,7 @@ export function pen(id, root) {
     pending=null;
     if(diameter)$("diameter").value=diameter;
     $("thick").textContent=$("diameter").value+" px";
-    $("guide").textContent="Check the blue line. Tap twice along the pen to correct it. If needed, adjust Hidden length to place the orange dot." ;
+    $("guide").textContent="Check the blue line. To make a manual selection, tap two points along the pen toward the nib.";
     $("swap").disabled=false;
     overlay(seed);
   }
@@ -690,6 +692,7 @@ export function pen(id, root) {
     ])
       $(key).disabled = state;
     $("analyze").textContent=state?"Analyzing…":"Analyze video";
+    $("analyze").setAttribute("aria-busy",String(state));
     $("stop").hidden = !state;
     $("swap").disabled=state||!seed;
     $("progress").hidden = !state;
@@ -744,7 +747,9 @@ export function pen(id, root) {
         if(player.duration>.05) await waitForFrame(player,.001,new AbortController().signal);
         if(video!==player)return;
         setup(video.videoWidth, video.videoHeight, video.duration);
-        if (example) {
+        if(example==="hidden"){
+          $("analyze").click();
+        }else if (example) {
           // The sample uses a manually selected pair, just like two taps.
           setSeed({x:194,y:217},{x:155,y:105},51);
           $("offset").value=0;
@@ -773,6 +778,19 @@ export function pen(id, root) {
     file.value = "";
   };
   sampleButton(root,id,([clip])=>open(clip,true));
+  $("hidden-demo").onclick=async()=>{
+    const current=ticket;
+    $("hidden-demo").disabled=true;
+    try{
+      const res=await fetch(new URL("./samples/pen-motion.mp4",import.meta.url));
+      if(!res.ok)throw Error();
+      const blob=await res.blob();
+      if(!root.isConnected||current!==ticket)return;
+      root.querySelector(".source-dock").classList.add("compact");
+      open(new File([blob],"pen-motion.mp4",{type:"video/mp4"}),"hidden");
+    }catch{if(current===ticket)status.textContent="Could not open the recording. Please try again.";}
+    finally{$("hidden-demo").disabled=false;}
+  };
   root.ondragover = (e) => e.preventDefault();
   root.ondrop = (e) => {
     e.preventDefault();
@@ -1068,6 +1086,7 @@ export function pen(id, root) {
         progress.value=j+1;
         if(j%5===0){
           $("log").textContent="Tracking "+(j+1)+" of "+count+" frames…";
+          if(automatic)$("analyze").textContent="Tracking "+Math.floor(100*(j+1)/count)+"%";
           await new Promise(resolve=>setTimeout(resolve,0));
           controller.signal.throwIfAborted();
         }

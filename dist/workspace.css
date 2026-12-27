@@ -273,3 +273,11 @@
  #mount .motion-start span{font-size:.78rem}
  #mount .motion-reading{padding:14px}
 }
+
+#mount .compact [data-hidden-demo]{display:none}
+#mount [data-hidden-demo]{color:#0063c6;background:#e5efff;border-color:transparent;font-weight:550}
+#mount .motion-start button[aria-busy=true]{opacity:1;background:#e1efff;color:#075bb4}
+#mount .motion-reading span,#mount .motion-reading strong{overflow-wrap:anywhere}
+#mount .motion-reading .motion-title span{border:1px solid #075bb430;padding:3px 8px;border-radius:20px}
+#mount .motion-reading .motion-title h3{font-size:1.08rem}
+#mount .plane details{margin:12px 0}

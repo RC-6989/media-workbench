@@ -54,7 +54,7 @@ try {
 
       await page.setViewportSize({width:1280,height:800});
       if(!await mount.locator(".trace-tools").evaluate(el=>el.open))await mount.locator(".trace-tools > summary").click();
-      await mount.locator('.plane summary').click();
+      await mount.locator('.plane > summary').click();
       await mount.locator('[data-map]').click();
       const src=mount.locator('[data-source]');
       await src.scrollIntoViewIfNeeded();

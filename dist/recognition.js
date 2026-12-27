@@ -63,7 +63,7 @@ export function features(points){
 export function lexicon(words){
   const prefixes=new Map(),rank=new Map();
   for(const [index,word] of words.entries()){
-    if(!/^[a-z]{2,10}$/.test(word))continue;
+    if(!/^[a-z]{2,10}$/.test(word)||/^(?:x{0,3}(?:ix|iv|v?i{1,3}|v)|x{2,3})$/.test(word))continue;
     rank.set(word,index);
     for(let i=0;i<word.length;i++){
       const s=word.slice(0,i);
