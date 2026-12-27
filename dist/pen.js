@@ -1,3 +1,4 @@
+import {calibrate} from "./calibration.js";
 import {analyse,layout,readTrack,pageMapping} from "./review.js";
 import { sampleButton } from "./samples.js";
 import {luminance, suggest, tip, followBarrel, followFeature} from "./barrel.js";
@@ -172,8 +173,12 @@ export function pen(id, root) {
       <input type=file accept="video/*" hidden>
       <div class="row"><button class="primary" data-open>Choose video</button>
       <button data-import>Open CSV</button><button data-demo>Try sample</button></div>
-      <p data-file>Drop a recording here. A steady side view of the pen works best. The page can be out of sight.</p>
+      <p data-file>Use a fixed camera with a clear view of the pen. For a hidden page, see the recording guide below.</p>
     </div>
+    <details class="pen-guide"><summary>Recording with the page hidden</summary>
+      <p>Keep the pen shaft in view. Start by touching the four corners of a rectangle around the writing area, clockwise from the writer’s top left. Hold each for half a second. Pause once more where the first letter starts, then write.</p>
+      <p>After tracing, open <b>Correct an angled view</b>, enter the rectangle’s width divided by its height, then choose <b>Use five pauses</b>. A camera level with the paper loses the depth needed to recover the strokes.</p>
+    </details>
     <p role=status></p>
     <div data-controls hidden>
       <div class="row pen-toolbar">
@@ -187,7 +192,7 @@ export function pen(id, root) {
       <div class="pen-panes">
         <div>
           <h3>Source video</h3>
-          <div class="pen-view"><canvas aria-label="Source video. Select the back end, then the grip." data-source></canvas></div>
+          <div class="pen-view"><canvas aria-label="Source video. Tap the shaft and then the nib." data-source></canvas></div>
           <p role=status data-mapping></p>
           <div class="row playback"><button data-play>Play</button><input aria-label="Source time" type=range data-time min="0" step=".001" value=0><output data-second></output></div>
         </div>
@@ -206,7 +211,7 @@ export function pen(id, root) {
           <label>Hidden length <input type=range min=0 max=220 step=1 value=60 data-offset><output data-distance>60%</output></label>
           <label>Pen width <input type=range min=3 max=60 step=1 value=14 data-diameter><output data-thick>14 px</output></label>
         </div>
-        <p data-advice>Adjust the dashed line so its orange end reaches the estimated tip. The percentage is relative to the visible section. Change it after tracing without rerunning the tracker.</p>
+        <p data-advice>Move the orange dot to the estimated tip. Set hidden length to zero for a visible tip.</p>
         <div data-patchrow class=row hidden><label>Patch size <input type=range data-patch min=18 max=80 value=36><output data-patchsize>36 px</output></label></div>
         <div data-pigment class=row hidden>
           <label>Marker <input type=color data-color value="#fb305c"></label>
@@ -225,7 +230,7 @@ export function pen(id, root) {
         <p data-log role=status></p>
       </section>
       <div data-post hidden>
-        <div class="trace-tools">
+        <details class="trace-tools" open><summary>Adjust handwriting</summary>
           <div class="row">
             <button data-auto>Level writing</button>
             <button data-rotate>Rotate 90°</button>
@@ -238,6 +243,8 @@ export function pen(id, root) {
             <p>For a fixed camera, mark a rectangle on the writing surface, such as the page itself. Use the writer’s left and right. The rectangle should surround the writing.</p>
             <div class=row><label>Width ÷ height <input data-ratio type=number min=".1" max="10" step=".01" value=".77"></label>
             <button data-map>Mark corners</button><button data-unmap disabled>Clear corners</button></div>
+            <p>Page hidden? Use the four corner pauses and the pause at the first letter from the recording guide.</p>
+            <button data-calibrate>Use five pauses</button><p data-calstatus role=status></p>
           </details>
           <div class="trace-sliders">
             <label>Rotation <input data-angle type=range min=-180 max=180 step=1 value=0><output data-degrees></output></label>
@@ -252,20 +259,32 @@ export function pen(id, root) {
           </div>
           <p data-confidence></p>
           <div data-gaps></div>
-        </div>
+        </details>
         <details><summary>Remove a section of the path</summary>
           <p>Use the source slider to find the start and end of a pen lift or a tracking error. Removed samples become gaps in the trace and are marked in the CSV.</p>
           <div class=row>
             <button data-a>Mark start</button><output data-from></output>
             <button data-b>Mark end</button><output data-until></output>
-            <button data-remove>Remove section</button><button data-undo disabled>Undo removal</button>
+            <button data-remove>Remove section</button>
           </div><p data-warning role=status></p>
         </details>
-        <div class=row><button data-png class=primary>Download PNG</button><button data-svg>Download SVG</button><button data-csv>Track CSV</button></div>
+        <div class="row trace-actions"><button data-png class=primary>Download PNG</button><button data-svg>SVG</button><button data-csv>CSV</button></div>
       </div>
       <p>Tap a stroke to jump to that moment. Use Erase strokes to brush away unwanted marks. PNG and SVG save the corrected view. CSV keeps the source coordinates and flags estimated lifts.</p>
     </div></section>`;
   const $ = (key) => root.querySelector("[data-" + key + "]");
+  const tuning=root.querySelector('.trace-tools');
+  const exports=root.querySelector('.trace-actions');
+  tuning.before(exports);
+  const settings=root.querySelector('.pen-settings');
+  const range=document.createElement('details');
+  range.className='clip-options';
+  range.innerHTML='<summary>Time range and frame rate</summary>';
+  const runRow=document.createElement('div');
+  runRow.className='row run-panel';
+  runRow.append($("run"),$("stop"));
+  range.append(root.querySelector(".pen-range"),root.querySelector(".trim-here"));
+  settings.append(range,runRow,$("progress"),$("log"));
   const file = root.querySelector("input[type=file]"),
     status = root.querySelector("[role=status]");
   const source = $("source"),
@@ -287,10 +306,28 @@ export function pen(id, root) {
   const exclusions = [];
   root.querySelector(".pen-settings").before($("post"));
   let analysis, adjusted=[], ticket=0, csvOnly=false;
+  const setupDetails=document.createElement("details");
+  setupDetails.innerHTML="<summary>Tracking settings</summary>";
+  setupDetails.className="setup-details";
+  setupDetails.open=true;
+  settings.before(setupDetails);
+  setupDetails.append(settings);
   const restored=new Set();
-  let corners=null,mapping=null;
-  const projected=()=>mapping?records.map(r=>r.point?{...r,point:mapping(r.point)}:r):records;
+  let corners=null,mapping=null,firstStroke=0;
+  $("calibrate").onclick=()=>{
+    pause();
+    try{
+      const {transform,first}=calibrate(records,+$("ratio").value);
+      resetPage();
+      mapping=transform;firstStroke=first;
+      $("unmap").disabled=false;
+      $("calstatus").textContent="Calibrated from pen motion. Writing starts at "+records[first].t.toFixed(2)+" s.";
+      analysis=analyse(projected());setting("balanced",0);render();
+    }catch(e){$("calstatus").textContent=e.message;}
+  };
+  const projected=()=>mapping?records.map((r,i)=>r.point?{...r,point:i<firstStroke?null:mapping(r.point)}:r):records;
   function resetPage(){
+    firstStroke=0;$("calstatus").textContent="";
     corners=mapping=null;
     $("map").textContent="Mark corners";$("mapping").textContent="";
     $("unmap").disabled=true;
@@ -313,6 +350,7 @@ export function pen(id, root) {
       const marked=records.filter(r=>r.point);
       if(marked.filter(r=>transform(r.point)).length<.9*marked.length)
         throw Error("Too many points outside this area. Mark a larger rectangle around the writing.");
+      firstStroke=0;$("calstatus").textContent="";
       mapping=transform;
       $("unmap").disabled=false;
       $("mapping").textContent="Perspective corrected. Change the aspect ratio by marking the corners again.";
@@ -450,7 +488,7 @@ export function pen(id, root) {
     }catch(e){notify(e);}
   }
 
-  let feature=false, plain=true, seed=null, pending=null, raw=null, frameTime=0;
+  let manualExtension=false, feature=false, plain=true, seed=null, pending=null, raw=null, frameTime=0;
   const offset=()=>+$("offset").value/100;
   const read=()=>preview.getImageData(0,0,source.width,source.height);
   function dot(p,color) {
@@ -506,7 +544,7 @@ export function pen(id, root) {
     pending=null;
     if(diameter)$("diameter").value=diameter;
     $("thick").textContent=$("diameter").value+" px";
-    $("guide").textContent="Check the blue line. To correct it, tap two points along the visible barrel in the direction of the tip. Adjust Hidden length to place the orange dot at the estimated tip.";
+    $("guide").textContent="Check the blue line. To correct it, tap the shaft and then the nib. If the nib is hidden, set Hidden length to position the orange dot.";
     $("swap").disabled=false;
     overlay(seed);
   }
@@ -546,6 +584,8 @@ export function pen(id, root) {
     move(seed.time);
   };
   $("offset").oninput=()=>{
+    manualExtension=true;
+    if(firstStroke){resetPage();$("calstatus").textContent="Hidden length changed. Use the pauses again to recalibrate.";}
     $("distance").textContent=$("offset").value+"%";
     const update=r=>{if(r.pose&&r.reason!=="removed")r.point=tip(r.pose,offset());};
     records.forEach(update);
@@ -577,6 +617,7 @@ export function pen(id, root) {
     markup = "";
     $("post").hidden = true;
     root.classList.remove("reviewing");
+    setupDetails.open=true;
     $("quality").textContent = "";
     $("log").textContent = "";
     ctx.fillStyle = "white";
@@ -669,6 +710,7 @@ export function pen(id, root) {
     $("quality").textContent = "Waiting for a trace.";
   }
   function open(input, example=false) {
+    range.open=false;
     dispose();
     raw=null;seed=null;pending=null;
     clear();
@@ -678,6 +720,7 @@ export function pen(id, root) {
     csvOnly=false;root.classList.remove("csv-only");$("time").min=0;
     const token=++ticket;
     if(/\.csv$/i.test(input.name))return importTrack(input,token);
+    manualExtension=false;
     $("offset").value=60;$("distance").textContent="60%";
     $("fps").value = 30;
     status.textContent = "Opening video…";
@@ -696,7 +739,7 @@ export function pen(id, root) {
           setSeed({x:194,y:217},{x:155,y:105},51);
           $("offset").value=0;
           $("distance").textContent="0%";
-          $("guide").textContent="The sample starts with the nib selected. Compare the moving orange dot with the recovered strokes.";
+          $("guide").textContent="Play the clip to compare the pen and its trace.";
           run();
         }
       } catch (e) {
@@ -785,10 +828,17 @@ export function pen(id, root) {
         pending={x,y,time:frameTime};
         seed=null;$("swap").disabled=true;
         overlay(null);
-        $("guide").textContent="Now tap the same pen near the grip, just before it disappears behind the hand.";
+        $("guide").textContent="Tap the nib. If hidden, tap the last visible point toward it, then set Hidden length.";
       }else if(Math.hypot(pending.x-x,pending.y-y)<18){
         $("guide").textContent="Move farther along the pen. Choose at least 18 pixels of visible barrel.";
-      }else setSeed(pending,{x,y});
+      }else{
+        // A manual second tap ends at the nib unless the user set an extension.
+        if(!manualExtension){
+          $("offset").value=0;
+          $("distance").textContent="0%";
+        }
+        setSeed(pending,{x,y});
+      }
       return;
     }
     const rgb = preview.getImageData(x, y, 1, 1).data.slice(0, 3);
@@ -816,8 +866,7 @@ export function pen(id, root) {
     const jumps = records.filter((r) => r.reason === "jump").length;
     const removed = records.filter((r) => r.reason === "removed").length;
     const missing = records.length - ambiguous - tracked - jumps - removed;
-    $("quality").textContent=tracked+" / "+records.length+" frames located · "+groups.length+" strokes · "+
-      (missing+jumps+ambiguous)+" lost · "+removed+" erased. Frame coverage does not measure handwriting accuracy.";
+    $("quality").textContent=tracked+" / "+records.length+" frames located · "+groups.length+(groups.length===1?" stroke · ":" strokes · ")+(missing+jumps+ambiguous)+" lost"+(removed?" · "+removed+" erased":"");
     if (!groups.length) {
       $("post").hidden=true;root.classList.remove("reviewing");
       $("log").textContent =
@@ -873,6 +922,11 @@ export function pen(id, root) {
       width +
       '"/></svg>';
     $("post").hidden = false;
+    if(!root.classList.contains("reviewing")){
+      setupDetails.open=!matchMedia("(max-width:720px)").matches;
+      tuning.open=!matchMedia("(max-width:720px)").matches;
+      range.open=false;
+    }
     root.classList.add("reviewing");
     $("empty").hidden=true;
     redraw();
@@ -1029,7 +1083,7 @@ export function pen(id, root) {
         point?.y.toFixed(3),
         point?.area,
         reason, score?.toFixed(4), pose?.a.x.toFixed(2), pose?.a.y.toFixed(2), pose?.b.x.toFixed(2), pose?.b.y.toFixed(2),
-        adjusted[i]?.hover?"possible_lift":point?"path":"gap",replay[i]?.[0].toFixed(3),replay[i]?.[1].toFixed(3),
+        i<firstStroke?"calibration":adjusted[i]?.hover?"possible_lift":point?"path":"gap",replay[i]?.[0].toFixed(3),replay[i]?.[1].toFixed(3),
       ].join(","),
     );
     save(

@@ -22,19 +22,19 @@ const tools = [
   [
     "strip",
     "Document reassembly",
-    "Match the edges of vertical strips to rebuild a page or photo.",
+    "Rebuild a page or photo from separated strips or rectangular pieces.",
     "Documents"
   ],
   [
     "scan",
     "Document scanner",
-    "Straighten a photographed page and clean up the contrast.",
+    "Straighten a page and balance shadows and uneven lighting.",
     "Documents"
   ],
   [
     "ink",
     "Ink extractor",
-    "Separate handwriting or a signature from its background.",
+    "Recover handwriting on a transparent background.",
     "Documents"
   ],
   [
@@ -121,14 +121,14 @@ async function render() {
     main.innerHTML = `<section id=work><div class="crumb"><a href="#tools">All tools</a><span>/</span>${icon(tool[3])}${tool[3]}</div><div class="banner"><div><h1>${tool[1]}</h1><p>${tool[2]}</p></div></div><section id=mount data-tool="${id}"></section><div class="foot">${icon("shield")} Files stay in this browser. Download before switching tools. <a target="_blank" rel="noopener" href="https://github.com/RC-6989/media-workbench/blob/main/SAMPLES.md">Sample credits</a></div></section>`;
     const root = $("#mount"),
       mod =
-        id==="pen" ? "pen" : id==="cuts" ? "temporal" : id==="strip" ? "strip" : "images";
+        id==="pen" ? "pen" : id==="cuts" ? "temporal" : id==="diff" ? "images" : "documents";
     let nesting=0;
     root.addEventListener("dragenter",()=>{nesting++;root.classList.add("dragging");});
     root.addEventListener("dragleave",()=>{if(--nesting<=0){nesting=0;root.classList.remove("dragging");}});
     root.addEventListener("drop",()=>{nesting=0;root.classList.remove("dragging");});
     try {
       const fn = (await import("./" + mod + ".js"))[mod];
-      if (root.isConnected) cleanup = mod === "strip" ? fn(root) : fn(id, root);
+      if (root.isConnected) cleanup = fn(id,root);
     } catch (e) {
       root.textContent = e.message;
     }

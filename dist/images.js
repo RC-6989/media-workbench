@@ -768,7 +768,7 @@ export function images(id, root) {
         paint();
       }
       if (id === "scan") {
-        points = sample ? [[131,303],[650,255],[794,1096],[191,1160]] : (paperQuad(pixels(original)) ?? [
+        points = (paperQuad(pixels(original)) ?? [
               [0.1, 0.1],
               [0.9, 0.1],
               [0.9, 0.9],

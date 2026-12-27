@@ -1,30 +1,33 @@
+import {mobileUploads} from './mobile-check.mjs';
 import {checkClip} from './check-clip.mjs';
 // Run against a local copy of dist at port 8040 using Chrome.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({hasTouch:true});
   page.setDefaultTimeout(30000);
   page.on('pageerror',e=>console.log('Browser exception',e.stack));
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')console.log('Browser',m.text())});
   await page.goto('http://127.0.0.1:8040/');
+
   const links = await page.locator('.card a').evaluateAll(a => a.map(el => el.hash));
   assert.deepEqual(links,["#pen","#strip","#scan","#ink","#diff","#cuts"]);
+  await page.setViewportSize({width:390,height:844});
   for (const hash of links) {
     console.log('Checking', hash);
     await page.locator('.card a[href="'+hash+'"]').click();
     const mount = page.locator('#mount');
     await mount.locator('.sample-card').waitFor();
     await mount.locator('.sample-card').click();
-    if (hash === '#strip') {
-      await mount.getByText(/Mean seam/).waitFor();
-      await mount.locator('#solve').click();
-    } else {
-      if (hash === '#scan') await mount.getByText('Preview scan').click();
-
+    if (['#strip','#ink','#scan'].includes(hash)) {
+      await mount.locator('.document-result').waitFor({timeout:10000}).catch(async e=>{console.log("Document error",await mount.innerText());throw e;});
+      if(hash==='#strip')assert.match(await mount.locator('[data-meta]').innerText(),/8 pieces · 4 × 2/);
+      if(hash==='#scan')assert.match(await mount.locator('[data-meta]').innerText(),/Perspective corrected/);
+      await mount.locator('[data-before]').click();
+      await mount.locator('[data-after]').click();
     }
     if (hash==='#pen') {
       await mount.locator('[data-post]').waitFor().catch(async err=>{console.log(await mount.innerText());throw err;});
@@ -48,7 +51,9 @@ try {
     if(hash==='#cuts')console.log("Results", hash, (await mount.innerText()).replaceAll("\n"," ").slice(-480));
     if(hash==='#pen'){
       await page.setViewportSize({width:390,height:844});
+
       await page.setViewportSize({width:1280,height:800});
+      if(!await mount.locator(".trace-tools").evaluate(el=>el.open))await mount.locator(".trace-tools > summary").click();
       await mount.locator('.plane summary').click();
       await mount.locator('[data-map]').click();
       const src=mount.locator('[data-source]');
@@ -77,26 +82,57 @@ try {
       await page.setViewportSize({width:1280,height:800});
     }
     if(hash==='#pen') await checkClip(page).catch(err=>{console.log('Video test',err);errors.push('H.264 '+err.message);});
+    if(hash==='#pen'){
+      const {spawnSync}=await import("node:child_process");
+      const clip=spawnSync("node_modules/@ffmpeg-installer/linux-x64/ffmpeg",
+        ["-loglevel","error","-y","-i","dist/samples/lettering.mp4","-vf","transpose=1","-an","-c:v","libx264","/tmp/portrait.mp4"]);
+      assert.equal(clip.status,0);
+      await page.setViewportSize({width:375,height:812});
+      await mount.locator('input[type=file]').setInputFiles('/tmp/portrait.mp4');
+      const source=mount.locator('.portrait [data-source]');
+      await source.waitFor();
+      const box=await source.boundingBox();
+      assert.ok(Math.abs(box.width/box.height-360/640)<.015,'Keep tap coordinates aligned with portrait footage '+JSON.stringify(box));
+      await mount.locator('[data-feature]').click();
+      await source.tap({position:{x:box.width*.70,y:box.height*.24}});
+      await mount.getByText(/Point selected/).waitFor();
+      console.log("Portrait source",JSON.stringify(box));
+    }
     await page.setViewportSize({width:390,height:844});
+
     const overflow=await page.evaluate(()=>[...document.querySelectorAll('#mount, #mount *')].filter(n=>n.offsetWidth&&n.getBoundingClientRect().right>innerWidth+1).map(n=>[n.tagName,n.className,n.getBoundingClientRect().right]).slice(0,4));
     assert.deepEqual(overflow,[],hash+' should fit a 390px screen');
-    await page.setViewportSize({width:1280,height:800});
+    for(const width of [320,375,430,768,1280]){
+      await page.setViewportSize({width,height:850});
+      assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),hash+' overflow at '+width);
+    }
+    await page.setViewportSize({width:390,height:844});
     await page.getByRole('link',{name:'All tools',exact:true}).click();
   }
   await page.setViewportSize({width:390,height:844});
   await page.locator('.card').first().waitFor();
   assert.ok(await page.evaluate(()=>document.body.scrollWidth <= innerWidth));
+
   assert.deepEqual(errors,[]);
+  await mobileUploads(browser,'http://127.0.0.1:8040/');
+  await (await import('./documents-check.mjs')).checkDocuments(page);
   if (process.env.GITHUB_REF === 'refs/heads/main') {
-    const live = await browser.newPage();
+    const live = await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
     await live.goto('https://media-workbench-rust.vercel.app/');
     await live.locator('.card').first().waitFor();
     assert.equal(await live.locator('.card').count(),6);
     await live.locator('a[href="#pen"]').click();
     await live.locator('[data-demo]').waitFor();
     assert.equal(live.url(), 'https://media-workbench-rust.vercel.app/#pen');
-    await live.locator('[data-demo]').click();
+    await live.locator('[data-demo]').tap();
     await live.locator('[data-post]').waitFor();
+    for(const id of ["strip","scan","ink"]){
+      await live.getByRole("link",{name:"All tools",exact:true}).click();
+      await live.locator('a[href="#'+id+'"]').click();
+      await live.locator('[data-example]').tap();
+      await live.locator('.document-result [data-save]').waitFor();
+    }
+    await mobileUploads(browser,'https://media-workbench-rust.vercel.app/');
     console.log('Public deployment verified');
   }
 } finally { await browser.close(); }
