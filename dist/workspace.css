@@ -106,3 +106,132 @@
  #mount .pen-toolbar{margin-block:10px}
  #mount .trace-tools button[data-undo]:disabled{display:none}
 }
+
+/* Photo workflows */
+.doc-head,.doc-foot,.doc-options{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#mount .doc-head button,#mount .doc-foot button{min-height:40px}
+.paper-view{background:#eceef3;border-radius:18px;display:grid;place-items:center;margin-top:16px;overflow:hidden;min-height:150px;padding:12px}
+#mount .paper-view canvas{display:block;width:auto;max-width:100%;height:auto;max-height:60vh;box-shadow:0 3px 14px #0001;border-radius:3px;margin:0}
+#mount canvas.transparent{background-color:white;background-image:repeating-conic-gradient(#edf0f5 0 25%,white 0 50%);background-size:18px 18px}
+#mount canvas.corners{touch-action:none;cursor:crosshair}
+#mount .doc-foot p{font-size:.86rem;font-variant-numeric:tabular-nums;flex:1}
+#mount .doc-foot button{color:#0066cb;border:0;background:transparent;padding:0 6px}
+.doc-options{background:#f5f5f7;padding:12px;border-radius:14px;margin-top:6px;justify-content:flex-start}
+.doc-options label{display:flex;gap:10px;align-items:center;min-width:0}
+#mount .doc-options select{min-width:0;max-width:100%}
+#mount .doc-options input{min-width:0}
+#mount .clip-options{padding:12px 0;margin:8px 0;background:none;border-radius:0}
+#mount .clip-options summary,#mount .trace-tools>summary{font-size:.94rem;font-weight:600}
+#mount .trace-tools[open]>summary{margin-bottom:14px}
+#mount .trace-tools .plane{background:none}
+#mount .run-panel{margin:6px 0}
+#mount .run-panel [data-run]{min-width:160px}
+#mount .pen-toolbar .segments{max-width:100%}
+#mount .trace-actions{margin:12px 0}
+#mount .pen-view.portrait [data-source]{object-fit:contain;width:auto!important;height:100%;max-width:100%}
+#mount .pen-view.portrait{aspect-ratio:auto}
+#mount .pen-view [data-trace]{width:100%;height:auto;max-height:none}
+#mount .trace-actions button:not(.primary){color:var(--blue);background:#edf5ff;border:none}
+#mount .pen-panes .playback{display:flex;flex-wrap:nowrap;gap:10px}
+#mount .playback [data-time]{flex:1;min-width:0;width:80px}
+#mount .playback output{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:720px){
+ body{background:#f4f5f8}
+ main,nav{width:calc(100% - 32px)}
+ main,main:has(#work){padding:20px 0 max(32px,env(safe-area-inset-bottom))}
+ nav{height:auto;display:grid;grid-template-columns:1fr auto;gap:8px;padding-top:12px}
+ .brand{font-size:1.12rem;letter-spacing:-.04em;margin:0;gap:7px}
+ .brand svg{width:26px;height:26px}
+ #github{grid-area:1/2;padding:0;width:34px;height:34px;justify-content:center;border:none}
+ #tabs{grid-column:1/-1;height:38px;gap:6px;justify-content:space-between}
+ #tabs a{font-size:.85rem;justify-content:center;flex:1;padding:0;gap:6px;height:100%;border-bottom:2px solid transparent}
+ #tabs a.active{border-color:var(--blue)}
+ #tabs svg{width:16px}
+ .heading{gap:14px}
+ .heading p{font-size:.95rem;line-height:1.35}
+ .heading h1{font-size:1.9rem}
+ .filters{margin:12px 0}
+ .filters button{padding:6px;font-size:.8rem}
+ .search{padding:10px 13px}
+ .search input{font-size:16px}
+ #grid{grid-template-columns:1fr;gap:12px}
+ .card{border-radius:17px}
+ .card a{display:flex;align-items:stretch}
+ .card a .cover{width:28%;min-height:112px;aspect-ratio:auto;flex-shrink:0}
+ .card .cover img{position:absolute;inset:0}
+ .card .cover.cuts img{width:100%}
+ .card div{padding:16px 38px 16px 14px}
+ .card h2{font-size:1.04rem;line-height:1.16}
+ .card p{font-size:.84rem;line-height:1.35;margin-top:6px}
+ .book{width:34px;height:40px;top:5px;right:4px;padding:5px;background:none}
+ .book svg{width:18px}
+ .crumb{font-size:.82rem;gap:6px}
+ .banner{margin:12px 0 17px}
+ #work .banner h1{font-size:clamp(1.58rem,6.7vw,1.9rem)}
+ .banner p{font-size:.938rem;line-height:1.38;margin-top:7px}
+ #work:has(.compact) .banner p{display:none}
+ #work:has(.compact) .banner{margin:8px 0 14px}
+ #mount{border-radius:18px;padding:14px;overflow-wrap:break-word}
+ #mount .source-dock{margin:0}
+ #mount .source-dock .panel{padding:16px 12px}
+ #mount .source-dock.compact{gap:6px;margin:0 0 12px;padding:0 0 12px}
+ #mount .compact .panel{background:transparent;padding:0}
+ #mount .compact .panel button,#mount .compact .sample-card{font-size:.84rem;min-height:42px;padding:8px 10px}
+ #mount .compact .sample-card{border:none;background:#eff4ff}
+ #mount .compact .sample-card .cover{display:none}
+ #mount .compact .sample-card .sample-copy{padding:0;font-size:.84rem}
+ #mount .compact .pen-import .row{gap:6px}
+ #mount .compact .pen-import+.sample-card{padding:6px 8px}
+ #mount .sample-card .sample-copy strong{font-size:1rem}
+ #mount p,#mount .pen-studio [data-guide],#mount .pen-studio [data-quality]{font-size:.88rem;line-height:1.4}
+ #mount p:empty{display:none}
+ #mount .doc-head .segments{min-width:0}
+ #mount .doc-head{gap:6px}
+ #mount .doc-head button,#mount .doc-options button{font-size:.83rem;padding:7px 10px}
+ #mount .doc-head .segments button{min-height:34px}
+ #mount .paper-view{min-height:100px;padding:7px;border-radius:12px;margin:12px 0 4px}
+ #mount .paper-view canvas{max-height:52svh}
+ #mount .doc-options{display:grid;grid-template-columns:minmax(0,1fr)}
+ #mount .doc-options label{justify-content:space-between;font-size:.9rem}
+ #mount .doc-options select{flex:1;max-width:70%}
+ #mount .doc-options input{flex:1}
+ #mount .doc-foot p{font-size:.8rem}
+ #mount .doc-foot button{font-size:.85rem}
+ #mount .pen-toolbar{gap:7px;margin:6px 0}
+ #mount .pen-toolbar .segments{flex:1 0 100%;display:grid;grid-template-columns:1fr 1.3fr 1fr}
+ #mount .pen-toolbar .segments button{min-height:36px;white-space:nowrap;font-size:.84rem;padding:6px 3px}
+ #mount .pen-toolbar>button{flex:1;background:#f2f5fa;color:#0063c6;border:0;min-height:38px;padding:7px 4px}
+ #mount .pen-panes{margin:12px 0;gap:10px;grid-template-columns:minmax(0,1fr)}
+ #mount:not(.reviewing) .pen-panes>div:nth-child(2){display:none}
+ #mount .pen-panes h3{font-size:.96rem}
+ #mount .pen-panes .pen-view{margin-top:7px;border-radius:12px}
+ #mount .pen-panes .pen-view.portrait{height:min(46svh,390px)}
+ #mount.reviewing .pen-view.portrait{height:min(33svh,300px)}
+ #mount .playback{margin:8px 0}
+ #mount .pen-settings{padding:13px}
+ #mount .pen-settings [data-barrel] label,#mount .trace-sliders label{display:grid;grid-template-columns:7.3em minmax(0,1fr) 3.3em;gap:6px;width:100%;min-width:0;flex-basis:100%;font-size:.88rem;align-items:center}
+ #mount .pen-settings [data-barrel] input,#mount .trace-sliders input{width:100%;min-width:0;margin:0}
+ #mount .pen-settings [data-barrel] output,#mount .trace-sliders output{text-align:right;font-size:.85rem}
+ #mount .pen-range{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ #mount .pen-range input[type=number]{width:100%;min-width:0}
+ #mount .pen-range label:last-child{grid-column:1/-1}
+ #mount .run-panel [data-run]{width:100%;min-height:46px}
+ #mount .trace-actions{display:grid;grid-template-columns:1fr auto auto;gap:7px;margin:10px 0}
+ #mount .trace-actions button{font-size:.86rem;padding:8px 12px}
+ #mount .trace-tools{margin:8px 0;padding:14px}
+ #mount .trace-tools .row button{min-height:40px}
+ #mount .trace-tools .row label{font-size:.9rem}
+ #mount .trace-tools .row label:has(select){width:100%;display:flex;justify-content:space-between;align-items:center}
+ #mount .trace-tools .row select{max-width:65%}
+ #mount .pen-studio [data-quality]{margin:7px 0;color:#60606b;font-size:.8rem}
+ .foot{display:block;text-align:center;font-size:.79rem;padding:0 7px}
+ .foot svg{display:none}
+ .foot a{display:block;margin-top:6px}
+}
+@media(max-width:360px){
+ main,nav{width:calc(100% - 20px)}
+ #mount{padding:11px}
+ #mount .compact .panel button,#mount .compact .sample-card{padding:7px;font-size:.79rem}
+ #mount .doc-head button{padding:6px;font-size:.78rem}
+ .filters button{padding-inline:5px;font-size:.75rem}
+}

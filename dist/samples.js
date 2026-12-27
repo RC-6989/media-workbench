@@ -1,9 +1,9 @@
 // Source records and adaptation details are in SAMPLES.md.
 const library={
   pen:["Calligraphy in motion","Follow the nib across a line of cursive.","writing","lettering.mp4"],
-  strip:["Mountain in eight pieces","Match the ridgeline across eight shuffled strips.","../peak","../peak.jpg"],
+  strip:["Eight scattered pieces","Rebuild a mountain photo from two rows of rotated fragments.","../peak","../peak.jpg"],
   cuts:["Three city views","Locate the two edits in this six-second reel.","bus","cities.mp4"],
-  scan:["A tilted receipt","Check the corners and straighten the voucher.","receipt","receipt.jpg"],
+  scan:["A tilted receipt","Straighten a voucher and even out the lighting.","receipt","receipt.jpg"],
   ink:["Lincoln’s handwriting","Lift the ink from a historic manuscript.","manuscript","manuscript.jpg"],
   diff:["One second apart","Spot what moved between two street photos.","cyclists","cyclists.jpg","crossing.jpg"],
 };

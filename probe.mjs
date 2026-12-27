@@ -22,9 +22,9 @@ export async function probe(page){
       const a=pixels(await load(src)),q=page(a);
       console.log("PROBE",key,JSON.stringify(q));
       const result=flatten(q?project(a,q):a);
-      show(key,key==="receipt"?result:finish(result,'ink'));
+      if(key==="text")show("cleanink",finish(result,"ink",36));
     }
-    for(const [name,src,cols,rows,rotated,light] of [
+    for(const seed of [12,45,117])for(const [name,src,cols,rows,rotated,light] of [
       ["book","/samples/manuscript.jpg",6,2,true,false],
       ["long","/samples/cyclists.jpg",15,1,true,false],
       ["slope","/peak.jpg",8,3,true,false],
@@ -37,7 +37,7 @@ export async function probe(page){
       ["bridge","/samples/golden-gate.jpg",8,1,true,true]
     ]){
       try{
-        const pic=await load(src),input=pixels(scatter(pic,cols,rows,rotated,light));
+        const pic=await load(src),input=pixels(scatter(pic,cols,rows,rotated,light,seed));
         const tiles=split(input);
         const a=arrange(tiles,true);
         console.log('PROBE',name,JSON.stringify(a),tiles.map(t=>t.width+'x'+t.height).join(' '));
@@ -50,7 +50,7 @@ export async function probe(page){
           err+=Math.abs(result.data[i]-orig.data[i]);flip+=Math.abs(result.data[i]-orig.data[result.data.length-4-i]);
         }
         console.log("PROBE error",name,4*err/result.data.length,4*flip/result.data.length);
-        if(name!=="page"&&name!=="traffic"&&name!=="sample")show(name,result);
+        if(seed===12&&name==="manuscript")show(name,result);
       }catch(e){console.log('PROBE',name,e.message);}
     }
   });

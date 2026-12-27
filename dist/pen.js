@@ -206,7 +206,7 @@ export function pen(id, root) {
           <label>Hidden length <input type=range min=0 max=220 step=1 value=60 data-offset><output data-distance>60%</output></label>
           <label>Pen width <input type=range min=3 max=60 step=1 value=14 data-diameter><output data-thick>14 px</output></label>
         </div>
-        <p data-advice>Adjust the dashed line so its orange end reaches the estimated tip. The percentage is relative to the visible section. Change it after tracing without rerunning the tracker.</p>
+        <p data-advice>Move the orange dot to the estimated tip. Set hidden length to zero for a visible tip.</p>
         <div data-patchrow class=row hidden><label>Patch size <input type=range data-patch min=18 max=80 value=36><output data-patchsize>36 px</output></label></div>
         <div data-pigment class=row hidden>
           <label>Marker <input type=color data-color value="#fb305c"></label>
@@ -225,7 +225,7 @@ export function pen(id, root) {
         <p data-log role=status></p>
       </section>
       <div data-post hidden>
-        <div class="trace-tools">
+        <details class="trace-tools" open><summary>Adjust handwriting</summary>
           <div class="row">
             <button data-auto>Level writing</button>
             <button data-rotate>Rotate 90°</button>
@@ -252,20 +252,32 @@ export function pen(id, root) {
           </div>
           <p data-confidence></p>
           <div data-gaps></div>
-        </div>
+        </details>
         <details><summary>Remove a section of the path</summary>
           <p>Use the source slider to find the start and end of a pen lift or a tracking error. Removed samples become gaps in the trace and are marked in the CSV.</p>
           <div class=row>
             <button data-a>Mark start</button><output data-from></output>
             <button data-b>Mark end</button><output data-until></output>
-            <button data-remove>Remove section</button><button data-undo disabled>Undo removal</button>
+            <button data-remove>Remove section</button>
           </div><p data-warning role=status></p>
         </details>
-        <div class=row><button data-png class=primary>Download PNG</button><button data-svg>Download SVG</button><button data-csv>Track CSV</button></div>
+        <div class="row trace-actions"><button data-png class=primary>Download PNG</button><button data-svg>SVG</button><button data-csv>CSV</button></div>
       </div>
       <p>Tap a stroke to jump to that moment. Use Erase strokes to brush away unwanted marks. PNG and SVG save the corrected view. CSV keeps the source coordinates and flags estimated lifts.</p>
     </div></section>`;
   const $ = (key) => root.querySelector("[data-" + key + "]");
+  const tuning=root.querySelector('.trace-tools');
+  const exports=root.querySelector('.trace-actions');
+  tuning.before(exports);
+  const settings=root.querySelector('.pen-settings');
+  const range=document.createElement('details');
+  range.className='clip-options';
+  range.innerHTML='<summary>Time range and frame rate</summary>';
+  const runRow=document.createElement('div');
+  runRow.className='row run-panel';
+  runRow.append($("run"),$("stop"));
+  range.append(root.querySelector(".pen-range"),root.querySelector(".trim-here"));
+  settings.append(range,runRow,$("progress"),$("log"));
   const file = root.querySelector("input[type=file]"),
     status = root.querySelector("[role=status]");
   const source = $("source"),
@@ -669,6 +681,7 @@ export function pen(id, root) {
     $("quality").textContent = "Waiting for a trace.";
   }
   function open(input, example=false) {
+    range.open=false;
     dispose();
     raw=null;seed=null;pending=null;
     clear();
@@ -696,7 +709,7 @@ export function pen(id, root) {
           setSeed({x:194,y:217},{x:155,y:105},51);
           $("offset").value=0;
           $("distance").textContent="0%";
-          $("guide").textContent="The sample starts with the nib selected. Compare the moving orange dot with the recovered strokes.";
+          $("guide").textContent="Play the clip to compare the pen and its trace.";
           run();
         }
       } catch (e) {
@@ -816,8 +829,7 @@ export function pen(id, root) {
     const jumps = records.filter((r) => r.reason === "jump").length;
     const removed = records.filter((r) => r.reason === "removed").length;
     const missing = records.length - ambiguous - tracked - jumps - removed;
-    $("quality").textContent=tracked+" / "+records.length+" frames located · "+groups.length+" strokes · "+
-      (missing+jumps+ambiguous)+" lost · "+removed+" erased. Frame coverage does not measure handwriting accuracy.";
+    $("quality").textContent=tracked+" / "+records.length+" frames located · "+groups.length+" strokes · "+(missing+jumps+ambiguous)+" lost"+(removed?" · "+removed+" erased":"");
     if (!groups.length) {
       $("post").hidden=true;root.classList.remove("reviewing");
       $("log").textContent =
@@ -873,6 +885,10 @@ export function pen(id, root) {
       width +
       '"/></svg>';
     $("post").hidden = false;
+    if(!root.classList.contains("reviewing")){
+      tuning.open=!matchMedia("(max-width:720px)").matches;
+      range.open=false;
+    }
     root.classList.add("reviewing");
     $("empty").hidden=true;
     redraw();

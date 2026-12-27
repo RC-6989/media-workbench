@@ -21,12 +21,12 @@ try {
     const mount = page.locator('#mount');
     await mount.locator('.sample-card').waitFor();
     await mount.locator('.sample-card').click();
-    if (hash === '#strip') {
-      await mount.getByText(/Mean seam/).waitFor();
-      await mount.locator('#solve').click();
-    } else {
-      if (hash === '#scan') await mount.getByText('Preview scan').click();
-
+    if (['#strip','#ink','#scan'].includes(hash)) {
+      await mount.locator('.document-result').waitFor({timeout:10000}).catch(async e=>{console.log("Document error",await mount.innerText());throw e;});
+      if(hash==='#strip')assert.match(await mount.locator('[data-meta]').innerText(),/8 pieces · 4 × 2/);
+      if(hash==='#scan')assert.match(await mount.locator('[data-meta]').innerText(),/Perspective corrected/);
+      await mount.locator('[data-before]').click();
+      await mount.locator('[data-after]').click();
     }
     if (hash==='#pen') {
       await mount.locator('[data-post]').waitFor().catch(async err=>{console.log(await mount.innerText());throw err;});
@@ -50,6 +50,7 @@ try {
     if(hash==='#cuts')console.log("Results", hash, (await mount.innerText()).replaceAll("\n"," ").slice(-480));
     if(hash==='#pen'){
       await page.setViewportSize({width:390,height:844});
+      console.log('PHOTOphonepen='+(await page.screenshot({type:"jpeg",quality:65,fullPage:true})).toString("base64"));
       await page.setViewportSize({width:1280,height:800});
       await mount.locator('.plane summary').click();
       await mount.locator('[data-map]').click();
@@ -80,6 +81,7 @@ try {
     }
     if(hash==='#pen') await checkClip(page).catch(err=>{console.log('Video test',err);errors.push('H.264 '+err.message);});
     await page.setViewportSize({width:390,height:844});
+    if(hash==="#scan"||hash==="#strip")console.log("PHOTO"+hash.slice(1)+"mobile="+(await page.screenshot({type:"jpeg",quality:65,fullPage:true})).toString("base64"));
     const overflow=await page.evaluate(()=>[...document.querySelectorAll('#mount, #mount *')].filter(n=>n.offsetWidth&&n.getBoundingClientRect().right>innerWidth+1).map(n=>[n.tagName,n.className,n.getBoundingClientRect().right]).slice(0,4));
     assert.deepEqual(overflow,[],hash+' should fit a 390px screen');
     await page.setViewportSize({width:1280,height:800});
@@ -88,6 +90,7 @@ try {
   await page.setViewportSize({width:390,height:844});
   await page.locator('.card').first().waitFor();
   assert.ok(await page.evaluate(()=>document.body.scrollWidth <= innerWidth));
+  console.log("PHOTOcatalog="+(await page.screenshot({type:"jpeg",quality:72,fullPage:true})).toString("base64"));
   assert.deepEqual(errors,[]);
   if (process.env.GITHUB_REF === 'refs/heads/main') {
     const live = await browser.newPage();
