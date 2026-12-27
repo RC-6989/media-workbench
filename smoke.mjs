@@ -1,3 +1,4 @@
+import {mobileUploads} from './mobile-check.mjs';
 import {checkClip} from './check-clip.mjs';
 // Run against a local copy of dist at port 8040 using Chrome.
 import assert from 'node:assert/strict';
@@ -113,6 +114,7 @@ try {
   assert.ok(await page.evaluate(()=>document.body.scrollWidth <= innerWidth));
 
   assert.deepEqual(errors,[]);
+  await mobileUploads(browser,'http://127.0.0.1:8040/');
   await (await import('./documents-check.mjs')).checkDocuments(page);
   if (process.env.GITHUB_REF === 'refs/heads/main') {
     const live = await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
@@ -130,6 +132,7 @@ try {
       await live.locator('[data-example]').tap();
       await live.locator('.document-result [data-save]').waitFor();
     }
+    await mobileUploads(browser,'https://media-workbench-rust.vercel.app/');
     console.log('Public deployment verified');
   }
 } finally { await browser.close(); }
