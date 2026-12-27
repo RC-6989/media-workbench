@@ -24,7 +24,7 @@ export async function probe(page){
       const result=flatten(q?project(a,q):a);
       if(key==="text")show("cleanink",finish(result,"ink",36));
     }
-    for(const seed of [12,45,117])for(const [name,src,cols,rows,rotated,light] of [
+    for(const seed of [12,45,117,273])for(const [name,src,cols,rows,rotated,light] of [
       ["book","/samples/manuscript.jpg",6,2,true,false],
       ["long","/samples/cyclists.jpg",15,1,true,false],
       ["slope","/peak.jpg",8,3,true,false],
@@ -37,7 +37,8 @@ export async function probe(page){
       ["bridge","/samples/golden-gate.jpg",8,1,true,true]
     ]){
       try{
-        const pic=await load(src),input=pixels(scatter(pic,cols,rows,rotated,light,seed));
+        const pic=await load(src),shuffled=scatter(pic,cols,rows,rotated,light,seed);
+        const input=pixels(seed===273?await load(shuffled.toDataURL("image/jpeg",.91)):shuffled);
         const tiles=split(input);
         const a=arrange(tiles,true);
         console.log('PROBE',name,JSON.stringify(a),tiles.map(t=>t.width+'x'+t.height).join(' '));

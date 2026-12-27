@@ -235,3 +235,19 @@
  #mount .doc-head button{padding:6px;font-size:.78rem}
  .filters button{padding-inline:5px;font-size:.75rem}
 }
+
+#mount:not(.reviewing) .setup-details>summary{display:none}
+#mount:not(.reviewing) .setup-details{padding:0}
+#mount.csv-only .setup-details:not(:has([data-barrel]:not([hidden]))){display:none}
+#mount .setup-details .pen-settings{margin:0}
+#mount.reviewing .setup-details[open]>summary{margin-bottom:10px}
+#mount.reviewing .setup-details{margin-top:10px}
+#mount .pen-studio [data-barrel] label{min-width:0}
+@media(max-width:720px){
+ #mount .pen-studio .pen-settings [data-barrel] label{display:grid;grid-template-columns:6.8em minmax(0,1fr) 3.3em;flex:1 0 100%}
+ #mount .pen-studio .pen-settings [data-barrel] label input{width:100%}
+ #mount .pen-studio .pen-settings [data-barrel] label output{justify-self:end}
+ #mount .pen-studio .pen-settings{padding:12px}
+ #mount .pen-studio .setup-details:not([open]){padding:13px}
+ #mount:not(.reviewing) .pen-studio [data-controls]>p:last-child{display:none}
+}

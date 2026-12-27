@@ -299,6 +299,12 @@ export function pen(id, root) {
   const exclusions = [];
   root.querySelector(".pen-settings").before($("post"));
   let analysis, adjusted=[], ticket=0, csvOnly=false;
+  const setupDetails=document.createElement("details");
+  setupDetails.innerHTML="<summary>Tracking settings</summary>";
+  setupDetails.className="setup-details";
+  setupDetails.open=true;
+  settings.before(setupDetails);
+  setupDetails.append(settings);
   const restored=new Set();
   let corners=null,mapping=null;
   const projected=()=>mapping?records.map(r=>r.point?{...r,point:mapping(r.point)}:r):records;
@@ -589,6 +595,7 @@ export function pen(id, root) {
     markup = "";
     $("post").hidden = true;
     root.classList.remove("reviewing");
+    setupDetails.open=true;
     $("quality").textContent = "";
     $("log").textContent = "";
     ctx.fillStyle = "white";
@@ -886,6 +893,7 @@ export function pen(id, root) {
       '"/></svg>';
     $("post").hidden = false;
     if(!root.classList.contains("reviewing")){
+      setupDetails.open=!matchMedia("(max-width:720px)").matches;
       tuning.open=!matchMedia("(max-width:720px)").matches;
       range.open=false;
     }

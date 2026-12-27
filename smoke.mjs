@@ -15,6 +15,7 @@ try {
   await (await import("./probe.mjs")).probe(page);
   const links = await page.locator('.card a').evaluateAll(a => a.map(el => el.hash));
   assert.deepEqual(links,["#pen","#strip","#scan","#ink","#diff","#cuts"]);
+  await page.setViewportSize({width:390,height:844});
   for (const hash of links) {
     console.log('Checking', hash);
     await page.locator('.card a[href="'+hash+'"]').click();
@@ -52,6 +53,7 @@ try {
       await page.setViewportSize({width:390,height:844});
       console.log('PHOTOphonepen='+(await page.screenshot({type:"jpeg",quality:65,fullPage:true})).toString("base64"));
       await page.setViewportSize({width:1280,height:800});
+      if(!await mount.locator(".trace-tools").evaluate(el=>el.open))await mount.locator(".trace-tools > summary").click();
       await mount.locator('.plane summary').click();
       await mount.locator('[data-map]').click();
       const src=mount.locator('[data-source]');
@@ -84,7 +86,11 @@ try {
     if(hash==="#scan"||hash==="#strip")console.log("PHOTO"+hash.slice(1)+"mobile="+(await page.screenshot({type:"jpeg",quality:65,fullPage:true})).toString("base64"));
     const overflow=await page.evaluate(()=>[...document.querySelectorAll('#mount, #mount *')].filter(n=>n.offsetWidth&&n.getBoundingClientRect().right>innerWidth+1).map(n=>[n.tagName,n.className,n.getBoundingClientRect().right]).slice(0,4));
     assert.deepEqual(overflow,[],hash+' should fit a 390px screen');
-    await page.setViewportSize({width:1280,height:800});
+    for(const width of [320,375,430,768,1280]){
+      await page.setViewportSize({width,height:850});
+      assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),hash+' overflow at '+width);
+    }
+    await page.setViewportSize({width:390,height:844});
     await page.getByRole('link',{name:'All tools',exact:true}).click();
   }
   await page.setViewportSize({width:390,height:844});

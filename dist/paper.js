@@ -180,7 +180,14 @@ export function page(src){
     const t=((X-x)*DY-(Y-y)*DX)/d;
     return [Math.max(0,Math.min(src.width-1,(x+t*dx)*stride)),Math.max(0,Math.min(src.height-1,(y+t*dy)*stride))];
   });
-  return area(refined)>0 && refined.every((p,i)=>distance(p,found[i])<Math.max(w,h)*stride*.19)?refined:found;
+  const q=area(refined)>0 && refined.every((p,i)=>distance(p,found[i])<Math.max(w,h)*stride*.19)?refined:found;
+  // Step just inside the mat transition to avoid black borders in the export.
+  return q.map(([x,y],i)=>{
+    const [u,v]=q[(i+1)%4],[a,b]=q.at(i-1);
+    const n=Math.min(4,Math.min(w,h)*stride*.006);
+    const s=n/Math.hypot(x-u,y-v),t=n/Math.hypot(x-a,y-b);
+    return [x+(u-x)*s+(a-x)*t,y+(v-y)*s+(b-y)*t];
+  });
 }
 
 // A separable grayscale closing estimates the local paper underneath

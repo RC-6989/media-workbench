@@ -15,13 +15,15 @@ export function split(src){
     const q=w>h?turn(quad):quad;
     const [W,H]=sizes(q);
     // Sample inside the silhouette to avoid dark antialiased borders.
-    const inset=q.some(([x,y],i)=>x!==q[(i+1)%4][0]&&y!==q[(i+1)%4][1]) ? 1.65 : 0;
+    const inset=q.some(([x,y],i)=>x!==q[(i+1)%4][0]&&y!==q[(i+1)%4][1]) ? .95 : 0;
     if(!inset)return project(src,q);
-    return project(src,q.map(([x,y],i)=>{
+    const tile=project(src,q.map(([x,y],i)=>{
       const [u,v]=q[(i+1)%4],[a,b]=q.at(i-1);
       const s=inset/Math.hypot(x-u,y-v),t=inset/Math.hypot(x-a,y-b);
       return [x+s*(u-x)+t*(a-x),y+s*(v-y)+t*(b-y)];
-    }),[W-2,H-2]);
+    }),[W,H]);
+    tile.bleed=1;
+    return tile;
   });
 }
 
@@ -180,7 +182,7 @@ export function arrange(tiles,photo=false){
 }
 
 export function stitch(tiles,{cols,rows,order}){
-  const widths=Array.from({length:cols},(_,j)=>median(tiles.filter((_,i)=>i%cols===j).map((_,k)=>tiles[order[k*cols+j]>>1].width)));
+  const widths=Array.from({length:cols},(_,j)=>median(order.filter((_,i)=>i%cols===j).map(i=>tiles[i>>1].width)));
   const heights=Array.from({length:rows},(_,j)=>median(order.slice(j*cols,j*cols+cols).map(i=>tiles[i>>1].height)));
   const sum=a=>a.reduce((s,b)=>s+b,0);
   const scale=Math.min(1,6000/sum(widths),6000/sum(heights),Math.sqrt(14000000/(sum(widths)*sum(heights))));
@@ -190,7 +192,9 @@ export function stitch(tiles,{cols,rows,order}){
     for(let j=0,x=0;j<cols;x+=W[j++]){
       const v=order[i*cols+j],tile=tiles[v>>1];
       for(let yy=0;yy<H[i];yy++)for(let xx=0;xx<W[j];xx++){
-        const u=Math.floor((xx+.5)*tile.width/W[j]),r=Math.floor((yy+.5)*tile.height/H[i]);
+        const pad=tile.bleed||0;
+        const u=Math.min(tile.width-1-pad,Math.max(pad,Math.floor((xx+.5)*tile.width/W[j])));
+        const r=Math.min(tile.height-1-pad,Math.max(pad,Math.floor((yy+.5)*tile.height/H[i])));
         let a=r*tile.width+u;
         if(v&1)a=tile.width*tile.height-1-a;
         const b=((y+yy)*out.width+x+xx)*4;
