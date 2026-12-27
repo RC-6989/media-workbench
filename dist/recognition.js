@@ -139,13 +139,13 @@ function normalize(input){
   if(!Number.isFinite(aspect)||aspect>18||aspect<.68)return;
   return {xy,roll,aspect};
 }
-export function readWord(infer,dict,input){
+export function readWord(models,dict,input){
   const state=normalize(input);
   if(!state)return [];
   const {xy,aspect}=state;
   const all=new Map();
   const variants=[[0,1],[0,.72],[0,1.4],[-.12,1],[.12,1],[0,-1],[0,-.72],[0,-1.4]];
-  for(const [angle,stretch] of variants){
+  for(const infer of models)for(const [angle,stretch] of variants){
     const projected=xy.map(([x,y])=>[x+y*angle,(y-x*angle)*stretch]);
     const results=candidates(infer(projected),dict);
     for(const [k,{word,score}] of results.entries()){
@@ -154,6 +154,7 @@ export function readWord(infer,dict,input){
       const quality=score/Math.max(3,word.length);
       v.best=Math.max(v.best,quality);
       v.votes++;
+      if(!k)v.support=(v.support||0)|(1<<models.indexOf(infer));
       if(!k)v.first++;
       v.mass+=Math.exp(Math.max(-24,quality*1.6))*(k===0?1:.4);
     }
@@ -173,8 +174,13 @@ export function readMotion(infer,dict,path,fps){
     if(xy.length<14)return;
     if(xy.length>fps*8.5)return;
     const top=readWord(infer,dict,xy);
-    if(top.length&&top[0].first>=2&&top[0].best>-2.5&&top[0].mass>.08){
-      result.push({a,b,words:top.filter(t=>t.mass>top[0].mass*.11).slice(0,3).map(t=>t.word)});
+    const best=top[0];
+    // Abstain when only one network supports the reading, a competing
+    // spelling is nearly as strong, or short fragments explain the motion.
+    if(best&&best.support===3&&best.first>=4&&best.best>-1.65&&best.mass>.16&&
+       (best.word.length>2||best.first>=9&&best.best>-.45)&&
+       best.mass>1.55*(top[1]?.mass||0)){
+      result.push({a,b,words:top.filter(t=>t.mass>top[0].mass*.23&&t.first>0&&t.support===3).slice(0,3).map(t=>t.word)});
     }
   };
   const split=(a,b)=>{
