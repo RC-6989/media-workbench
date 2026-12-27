@@ -184,7 +184,7 @@ export function page(src){
   // Step just inside the mat transition to avoid black borders in the export.
   return q.map(([x,y],i)=>{
     const [u,v]=q[(i+1)%4],[a,b]=q.at(i-1);
-    const n=Math.min(4,Math.min(w,h)*stride*.006);
+    const n=Math.min(4,Math.min(w,h)*stride*.0035);
     const s=n/Math.hypot(x-u,y-v),t=n/Math.hypot(x-a,y-b);
     return [x+(u-x)*s+(a-x)*t,y+(v-y)*s+(b-y)*t];
   });
