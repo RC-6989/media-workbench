@@ -39,6 +39,12 @@ Use a steady camera. Keep the writing tool large in the frame, with a distinct v
 4. Review possible pen lifts. Fast movements can be real strokes and slow hovering can leave unwanted lines. Restore individual gaps, disable lift filtering, erase unwanted marks or remove a time interval.
 5. Export PNG or SVG for the corrected view. CSV records the sampled frame coordinates, motion flags and rendered coordinates. **Open CSV** recomputes a review from the source points. Keep the video for retracking.
 
+### When the paper is hidden
+
+With a fixed camera, pause the pen for half a second at the top left, top right, bottom right and bottom left of a reference rectangle around the writing. Use the writer’s perspective. Pause once more at the first letter, then write. Keep the shaft visible throughout and complete the five pauses within the first 24 seconds. Trace the clip, open **Correct an angled view**, enter the rectangle's width divided by its height and select **Use five pauses**. The reference moves are excluded from the drawing and marked in the CSV.
+
+This estimates the writing plane from movement. Existing clips without reference movements still have rotation, mirror and height controls. An edge-on view collapses the page into a line, and barrel tilt toward the camera can change the apparent length. Neither case has a unique reconstruction.
+
 ### What the measurements mean
 
 The tracker compares the first selected patch with later and earlier frames using normalized cross-correlation. It searches for changes in position and rotation and can project a hidden tip along the visible shaft. Single-point mode tracks the selected patch center. Camera motion, changes of depth, occlusion and switching grip can all distort a trace. A moving grip is only a proxy for the tip.

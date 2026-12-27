@@ -248,3 +248,9 @@
  #mount .pen-studio .setup-details:not([open]){padding:13px}
  #mount:not(.reviewing) .pen-studio [data-controls]>p:last-child{display:none}
 }
+#mount .pen-guide{margin:10px 0 14px;padding:0;background:none}
+#mount .pen-guide summary{color:#0066c2;font-size:.9rem;font-weight:550;cursor:pointer}
+#mount.reviewing .pen-guide:not([open]){display:none}
+#mount.csv-only .trace-tools .plane{display:block}
+#mount.csv-only .plane [data-map],#mount.csv-only .plane>p:first-of-type{display:none}
+#mount .plane [data-calstatus]{margin:8px 0}

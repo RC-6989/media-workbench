@@ -1,3 +1,4 @@
+import {calibrate} from "./calibration.js";
 import {analyse,layout,readTrack,pageMapping} from "./review.js";
 import { sampleButton } from "./samples.js";
 import {luminance, suggest, tip, followBarrel, followFeature} from "./barrel.js";
@@ -172,8 +173,12 @@ export function pen(id, root) {
       <input type=file accept="video/*" hidden>
       <div class="row"><button class="primary" data-open>Choose video</button>
       <button data-import>Open CSV</button><button data-demo>Try sample</button></div>
-      <p data-file>Drop a recording here. A steady side view of the pen works best. The page can be out of sight.</p>
+      <p data-file>Use a fixed camera with a clear view of the pen. For a hidden page, see the recording guide below.</p>
     </div>
+    <details class="pen-guide"><summary>Recording with the page hidden</summary>
+      <p>Keep the pen shaft in view. Start by touching the four corners of a rectangle around the writing area, clockwise from the writer’s top left. Hold each for half a second. Pause once more where the first letter starts, then write.</p>
+      <p>After tracing, open <b>Correct an angled view</b>, enter the rectangle’s width divided by its height, then choose <b>Use five pauses</b>. A camera level with the paper loses the depth needed to recover the strokes.</p>
+    </details>
     <p role=status></p>
     <div data-controls hidden>
       <div class="row pen-toolbar">
@@ -238,6 +243,8 @@ export function pen(id, root) {
             <p>For a fixed camera, mark a rectangle on the writing surface, such as the page itself. Use the writer’s left and right. The rectangle should surround the writing.</p>
             <div class=row><label>Width ÷ height <input data-ratio type=number min=".1" max="10" step=".01" value=".77"></label>
             <button data-map>Mark corners</button><button data-unmap disabled>Clear corners</button></div>
+            <p>Page hidden? Use the four corner pauses and the pause at the first letter from the recording guide.</p>
+            <button data-calibrate>Use five pauses</button><p data-calstatus role=status></p>
           </details>
           <div class="trace-sliders">
             <label>Rotation <input data-angle type=range min=-180 max=180 step=1 value=0><output data-degrees></output></label>
@@ -306,9 +313,21 @@ export function pen(id, root) {
   settings.before(setupDetails);
   setupDetails.append(settings);
   const restored=new Set();
-  let corners=null,mapping=null;
-  const projected=()=>mapping?records.map(r=>r.point?{...r,point:mapping(r.point)}:r):records;
+  let corners=null,mapping=null,firstStroke=0;
+  $("calibrate").onclick=()=>{
+    pause();
+    try{
+      const {transform,first}=calibrate(records,+$("ratio").value);
+      resetPage();
+      mapping=transform;firstStroke=first;
+      $("unmap").disabled=false;
+      $("calstatus").textContent="Calibrated from pen motion. Writing starts at "+records[first].t.toFixed(2)+" s.";
+      analysis=analyse(projected());setting("balanced",0);render();
+    }catch(e){$("calstatus").textContent=e.message;}
+  };
+  const projected=()=>mapping?records.map((r,i)=>r.point?{...r,point:i<firstStroke?null:mapping(r.point)}:r):records;
   function resetPage(){
+    firstStroke=0;$("calstatus").textContent="";
     corners=mapping=null;
     $("map").textContent="Mark corners";$("mapping").textContent="";
     $("unmap").disabled=true;
@@ -331,6 +350,7 @@ export function pen(id, root) {
       const marked=records.filter(r=>r.point);
       if(marked.filter(r=>transform(r.point)).length<.9*marked.length)
         throw Error("Too many points outside this area. Mark a larger rectangle around the writing.");
+      firstStroke=0;$("calstatus").textContent="";
       mapping=transform;
       $("unmap").disabled=false;
       $("mapping").textContent="Perspective corrected. Change the aspect ratio by marking the corners again.";
@@ -565,6 +585,7 @@ export function pen(id, root) {
   };
   $("offset").oninput=()=>{
     manualExtension=true;
+    if(firstStroke){resetPage();$("calstatus").textContent="Hidden length changed. Use the pauses again to recalibrate.";}
     $("distance").textContent=$("offset").value+"%";
     const update=r=>{if(r.pose&&r.reason!=="removed")r.point=tip(r.pose,offset());};
     records.forEach(update);
@@ -1062,7 +1083,7 @@ export function pen(id, root) {
         point?.y.toFixed(3),
         point?.area,
         reason, score?.toFixed(4), pose?.a.x.toFixed(2), pose?.a.y.toFixed(2), pose?.b.x.toFixed(2), pose?.b.y.toFixed(2),
-        adjusted[i]?.hover?"possible_lift":point?"path":"gap",replay[i]?.[0].toFixed(3),replay[i]?.[1].toFixed(3),
+        i<firstStroke?"calibration":adjusted[i]?.hover?"possible_lift":point?"path":"gap",replay[i]?.[0].toFixed(3),replay[i]?.[1].toFixed(3),
       ].join(","),
     );
     save(
