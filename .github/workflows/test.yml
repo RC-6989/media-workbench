@@ -58,4 +58,14 @@ jobs:
            a=cv2.resize(a,(220,int(h*220/w)))
            print("FRAME"+str(i)+"="+base64.b64encode(cv2.imencode('.jpg',a,[1,65])[1]).decode())
           
+          import collections, re
+          texts=[]
+          for i in [1342,2701,11,1661,84,2600,1400]:
+           res=requests.get(f'https://www.gutenberg.org/cache/epub/{i}/pg{i}.txt',timeout=25)
+           if res.ok:texts.append(res.text.partition('*** START OF')[2].partition('*** END OF')[0])
+          words=[w for w,count in collections.Counter(re.findall(r"\b[a-z]{2,10}\b",' '.join(texts).lower())).most_common(8500) if count>=3]
+          print('INFO vocabulary',len(words))
+          s=' '.join(words)
+          for i in range(0,len(s),3000):print('VOCAB'+s[i:i+3000])
+          
           PY

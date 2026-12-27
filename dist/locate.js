@@ -2,8 +2,8 @@
 // nearly parallel edges even when its grip merges with the hand.
 export function locate(frames,w,h){
   const [p,...others]=frames,D=Math.ceil(Math.hypot(w,h)),stride=D*2+1;
-  const votes=new Float32Array(stride*90),edges=[];
-  const costs=new Float32Array(w*h),motion=new Float32Array(w*h);
+  const votes=new Float32Array(stride*90);
+  const costs=new Float32Array(w*h);
   const angle=new Uint8Array(w*h);
   const sin=[],cos=[];
   for(let i=0;i<90;i++){sin.push(Math.sin(i*Math.PI/90));cos.push(Math.cos(i*Math.PI/90));}
@@ -19,7 +19,7 @@ export function locate(frames,w,h){
     const a=(Math.round(Math.atan2(dy,dx)*90/Math.PI)+90)%90;
     const t=Math.min(1,Math.max(0,(m-4)/40));
     const weight=Math.min(1,Math.sqrt(mag)/62)*(.08+.92*t);
-    costs[z]=weight;motion[z]=t;angle[z]=a;
+    costs[z]=weight;angle[z]=a;
     if(weight<.12)continue;
     for(let n=-6;n<=6;n++){
       const j=(a+n+90)%90;
@@ -49,7 +49,7 @@ export function locate(frames,w,h){
     });
     for(let i=0;i<lines.length;i++)for(let j=0;j<i;j++){
       const diameter=2*Math.abs(peaks[i]-peaks[j]);
-      if(diameter<6||diameter>Math.min(w,h)*.27)continue;
+      if(diameter<9||diameter>Math.min(w,h)*.27)continue;
       let sum=0,start=0,maximum=0,lo=0,hi=0;
       for(let k=0;k<lines[i].length;k++){
         const f=lines[i][k],g=lines[j][k];
