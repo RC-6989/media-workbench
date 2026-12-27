@@ -125,7 +125,7 @@ function path(scores){
 // Beam search over rectangular layouts. Each new cell must agree with both
 // its left and upper neighbors. Retain a bounded set of competing layouts.
 function grid(X,Y,cols){
-  const n=X.length/2,limit=n<=20?650:n<=48?140:44;
+  const n=X.length/2,limit=n<=20?650:n<=32?380:n<=48?140:44;
   let beam=[{order:[],score:0}];
   for(let i=0;i<n;i++){
     const next=[];
@@ -144,13 +144,21 @@ function grid(X,Y,cols){
   }
   return beam[0];
 }
-export function arrange(tiles,photo=false){
+export function arrange(tiles,level=0.5){
   const n=tiles.length;
   if(n<2||n>96)throw Error('Choose 2–96 pieces.');
   const w=median(tiles.map(t=>t.width)),h=median(tiles.map(t=>t.height));
   if(tiles.some(t=>Math.min(t.width,t.height)<5))throw Error('Use a higher resolution photo.');
   const variants=Array.from({length:2*n},(_,i)=>[0,1,2,3].map(side=>
-    edge(tiles[i>>1],side,i%2,Math.min(side<2?h:w,Math.min(800,Math.floor(15000/n))),0)));
+    {
+      const tile=tiles[i>>1],nSamples=Math.min(side<2?h:w,Math.min(800,Math.floor(15000/n)));
+      const p=edge(tile,side,i%2,nSamples,0);
+      if(tile.bleed){
+        const inner=edge(tile,side,i%2,nSamples,1);
+        for(let k=0;k<p.length;k++)p[k]+=level*(inner[k]-p[k]);
+      }
+      return p;
+    }));
   const X=scores(variants,0),Y=scores(variants,2);
   let best=null;
   for(let cols=1;cols<=n;cols++){

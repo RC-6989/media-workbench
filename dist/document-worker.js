@@ -5,7 +5,7 @@ self.onmessage=({data:{id,images,quad}})=>{
     const src=images[0];
     if(id==="strip"){
       const tiles=images.length>1?images:split(src);
-      const plan=arrange(tiles,images.length===1);
+      const plan=arrange(tiles);
       const clean=stitch(tiles,plan);
       const meta=tiles.length+" pieces · "+plan.cols+" × "+plan.rows;
       const note=plan.weak?"Some edges have little detail. Check the joins before sharing.":"";
