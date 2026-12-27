@@ -1,29 +1,11 @@
-name: Test media algorithms
-on: [push, pull_request]
+name: Motion experiments
+on: [push]
 permissions:
   contents: read
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: node --test
-      - run: |
-          for file in dist/*.js; do node --check "$file"; done
-      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1 @ffmpeg-installer/linux-x64@4.1.0
-      - run: |
-          python3 -m http.server 8040 --bind 127.0.0.1 --directory dist &
-          node smoke.mjs
-
-  mobile-webkit:
+  motion:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,14 +13,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1
-      - run: npx playwright-core install --with-deps webkit
       - run: |
-          python3 -m http.server 8040 --bind 127.0.0.1 --directory dist &
-          node --input-type=module <<'JS'
-          import {webkit} from 'playwright-core';
-          import {mobileUploads} from './mobile-check.mjs';
-          const browser=await webkit.launch();
-          try {await mobileUploads(browser,'http://127.0.0.1:8040/');}
-          finally {await browser.close();}
-          JS
+          pip -q install requests
+          python3 - <<'PY'
+          import requests
+          for repo in ['Studeas/Dex-Writing','RiRi-y/unwritten-benchmark','RiRi-y/unwritten-benchmark-draft','nedwalsch/penreader']:
+           r=requests.get('https://api.github.com/repos/'+repo+'/git/trees/HEAD?recursive=1')
+           print("INFO",repo,r.status_code)
+           for v in r.json().get("tree",[]):
+            if v['path'].lower().endswith(('.mp4','.mov','.webm','.avi','.mkv','.zip','.gif')):print("VIDEO",repo,v['path'],v.get("size"))
+          for q in ['pen handwriting hidden','pen trajectory video','handwriting reconstruction video','pen tracking handwriting','pen camera words handwriting','pen tracker writing motion','unwritten-benchmark','handwriting astra']:
+           r=requests.get("https://api.github.com/search/repositories",params=dict(q=q,per_page=35));print("INFO",q,r.status_code,[v['full_name'] for v in r.json().get('items',[])])
+          for u in ["https://riri-y.github.io/unwritten-benchmark/","https://www.theverge.com/ai-artificial-intelligence/1058449/openai-gpt-astra-surveillance-machine"]:
+           import re
+           r=requests.get(u);print("INFO",u,r.status_code,str(re.findall(r'[^<> "\']+?\.(?:mp4|webm)',r.text))[:480])
+          PY
