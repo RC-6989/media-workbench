@@ -3,9 +3,9 @@ on: [push]
 permissions:
   contents: read
 jobs:
-  recognizer:
+  motion:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -14,8 +14,30 @@ jobs:
         with:
           node-version: 24
       - run: |
-          pip -q install requests pyarrow numpy
-          pip -q install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip -q install requests opencv-python-headless numpy
           python3 - <<'PY'
-          import train
+          import cv2,requests,numpy as np,base64,subprocess
+          urls=["https://video.twimg.com/amplify_video/2131981699231997952/vid/avc1/1536x1200/S3Ej-CFWayIJSpDf.mp4?tag=29","https://video.twimg.com/amplify_video/2131860984587513856/vid/avc1/896x1120/UDaJFgJ8EM8ZIrVU.mp4?tag=29","https://video.twimg.com/amplify_video/2131599483364605952/vid/avc1/1924x1080/oKVJdS6OhkDgy-iF.mp4?tag=29","https://video.twimg.com/amplify_video/2132156288263983120/vid/avc1/2160x1920/nPX_-v43EXCO3kc3.mp4?tag=29","https://raw.githubusercontent.com/RiRi-y/unwritten-benchmark/main/samples/live%3A%20above/above-1_muted.mp4","https://raw.githubusercontent.com/nedwalsch/penreader/main/samples/unwritten-why.webm"]
+          def frames(i):
+           u=urls[i]
+           path='/tmp/public'+str(i)+('.webm' if u.endswith('webm') else '.mp4')
+           r=requests.get(u,timeout=40)
+           if r.status_code!=200:
+            print("ERR",i,r.status_code)
+            return
+           open(path,'wb').write(r.content)
+           cap=cv2.VideoCapture(path);fps=cap.get(5)
+           print('INFO clip',i,len(r.content),cap.get(3),cap.get(4),fps,cap.get(7))
+           while True:
+            ok,a=cap.read()
+            if not ok: break
+            yield a,fps
+          def show(i,f):
+           h,w=f.shape[:2]
+           f=cv2.resize(f,(240,round(h*240/w)),interpolation=cv2.INTER_AREA)
+           print("FRAME"+str(i)+"="+base64.b64encode(cv2.imencode('.jpg',f,[1,64])[1]).decode())
+          for i in range(len(urls)):
+           for j,(f,fps) in enumerate(frames(i)):
+            if j==0 or j==int(fps*3):show(i,f)
+            if j>fps*3:break
           PY
