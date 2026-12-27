@@ -37,6 +37,43 @@ for i in range(4):
     xy=np.array([np.interp(np.linspace(0,arc[-1],64),arc,v) for v in xy.T])
     xy=(xy-xy.mean(1,keepdims=True))/max(1,np.ptp(xy[1]))
     (validation if i==3 else train).append((w.lower(),xy))
+# Composite words from real UJI Pen Characters v2 tablet samples, preserving
+# stroke order and varying letter spacing, size, baseline and slant.
+import io,zipfile,collections
+archive=requests.get('https://archive.ics.uci.edu/static/public/177/uji+pen+characters+version+2.zip', timeout=40)
+archive.raise_for_status()
+raw=zipfile.ZipFile(io.BytesIO(archive.content)).read('ujipenchars2.txt').decode('latin1')
+glyphs=collections.defaultdict(list)
+for block in raw.split('WORD ')[1:]:
+ c=block.split()[0]
+ if not re.fullmatch('[A-Za-z]',c):continue
+ coords=[int(v) for line in block.splitlines() if 'POINTS' in line for v in line.split('#')[-1].split()]
+ xy=np.array(coords,dtype=float).reshape(-1,2)
+ if len(xy)<4 or np.ptp(xy[:,1])<2:continue
+ xy=(xy-xy.min(0))/np.ptp(xy[:,1])
+ if np.ptp(xy[:,0])>2:continue
+ glyphs[c].append(xy)
+print('INFO UJI letters',len(glyphs),sum(map(len,glyphs.values())),flush=True)
+vocab=open('dist/words.txt').read().split()
+def compose(w,holdout):
+ x=0;paths=[]
+ for ch in w:
+  glyph=random.choice(glyphs[ch][-8:] if holdout else glyphs[ch][:-8]).copy()
+  h=random.uniform(.88,1.15)*(1.55 if ch in 'bdfhijkltgypq' or ch.isupper() else 1)
+  glyph[:,1]=glyph[:,1]*h-h+random.uniform(-.12,.12)+(.5 if ch in 'qypgj' else 0)
+  glyph[:,0]=x+glyph[:,0]*h*random.uniform(.8,1.15)
+  x=glyph[:,0].max()+random.uniform(.05,.38)
+  paths.append(glyph)
+ xy=np.concatenate(paths)
+ arc=np.r_[0,np.linalg.norm(np.diff(xy,axis=0),axis=1).cumsum()]
+ xy=np.array([np.interp(np.linspace(0,arc[-1],64),arc,v) for v in xy.T])
+ return (xy-xy.mean(1,keepdims=True))/np.ptp(xy[1])
+printed=[]
+for i in range(44000):
+ w=random.choice(vocab)
+ if i%7==0:w=w.upper()
+ elif i%6==0:w=w.title()
+ (printed if i<1024 else train).append((w.lower(),compose(w,i<1024)))
 print('INFO sizes',len(train),len(validation),flush=True)
 def pack(rows):
  words,xy=zip(*rows)
@@ -47,7 +84,7 @@ def features(x,augment=False):
  if augment:
   # Hand slant, oblique scale, roll, tracking noise and time sampling
   m=torch.eye(2).repeat(n,1,1)+torch.randn(n,2,2)*torch.tensor([[.12,.13],[.034,.11]])
-  x=m.bmm(x)+torch.randn_like(x)*torch.rand(n,1,1)**2*.028
+  x=m.bmm(x)+torch.randn_like(x)*torch.rand(n,1,1)**2*.039
   x=x+(nn.functional.avg_pool1d(nn.functional.pad(x,(2,2),mode='replicate'),5,stride=1)-x)*torch.rand(n,1,1)*.9
  x=x-x.mean(2,keepdims=True)
  x=x/(x.amax(2,keepdims=True)-x.amin(2,keepdims=True))[:,1:].clamp(min=.01)
@@ -60,7 +97,7 @@ for i,k in enumerate([1,1,2,4,8,1]):
  layers.extend([nn.Conv1d(channels if i else 8,channels,3,padding=k,dilation=k,bias=False),nn.BatchNorm1d(channels),nn.ReLU(),nn.Dropout(.08)])
 net=nn.Sequential(*layers,nn.Conv1d(channels,27,1))
 opt=torch.optim.AdamW(net.parameters(),lr=.003)
-steps=4200
+steps=5600
 sched=torch.optim.lr_scheduler.OneCycleLR(opt,.004,steps,pct_start=.07)
 ctc=nn.CTCLoss()
 random.shuffle(validation)
@@ -75,10 +112,12 @@ for i in range(steps):
  if i%500==0 or i==steps-1:
   net.eval()
   with torch.no_grad():
-   items=validation[:512]
+   items=validation[:256]+printed[:256]
    pred=[decode(a) for a in net(features(pack(items)[0])).argmax(1).tolist()]
-   print("INFO",i,loss.item(),sum(a==b[0] for a,b in zip(pred,items)),list(zip(pred[:8],[q[0] for q in items[:8]])),flush=True)
+   print("INFO",i,loss.item(),sum(a==b[0] for a,b in zip(pred,items)),sum(a==b[0] for a,b in zip(pred[256:],items[256:])),flush=True)
 net.eval()
+for w,xy in printed[:18]+validation[:18]:
+ print("EXAMPLE"+json.dumps([w,xy.T.round(3).tolist()],separators=(',',':')))
 export=[]
 for i in range(0,len(net),4):
  layer=net[i] if i==len(net)-1 else nn.utils.fusion.fuse_conv_bn_eval(net[i],net[i+1])
