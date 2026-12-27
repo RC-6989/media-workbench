@@ -51,14 +51,14 @@ function flow(A,B,x,y,dx,dy){
   }
   if(cost<121*18)return {x,y,dx,dy,weight:Math.min(1,texture/600)/(1+cost/600)};
 }
-function fit(matches,tolerance){
+function fit(matches,tolerance,maxChange=.24){
   if(matches.length<4)return;
   let best=0,chosen;
   for(let k=0;k<matches.length;k+=2)for(let j=k+1;j<matches.length;j+=3){
     const a=matches[k],b=matches[j],u=b.x-a.x,v=b.y-a.y,d=u*u+v*v;
     if(d<256)continue;
     const i=((b.dx-a.dx)*u+(b.dy-a.dy)*v)/d,r=((b.dy-a.dy)*u-(b.dx-a.dx)*v)/d;
-    if(Math.abs(i)>.12||Math.abs(r)>.24)continue;
+    if(Math.abs(i)>maxChange*.5||Math.abs(r)>maxChange)continue;
     let score=0;
     for(const p of matches){
       const x=p.x-a.x,y=p.y-a.y;
@@ -87,6 +87,7 @@ function fit(matches,tolerance){
 }
 function flowTracker(gray,w,h,seed){
   let prev=pyramid(gray,w,h),pose=seed;
+  const initial=prev;
   const d=seed.diameter,len=Math.hypot(seed.a.x-seed.b.x,seed.a.y-seed.b.y);
   return (gray,reset)=>{
     if(reset){prev=pyramid(gray,w,h);pose=reset;return;}
@@ -100,8 +101,32 @@ function flowTracker(gray,w,h,seed){
     }
     const apply=fit(matches,6.25);
     if(!apply)return {pose:null,reason:'missing'};
-    const A=apply(a),B=apply(b),length=Math.hypot(A.x-B.x,A.y-B.y);
+    let A=apply(a),B=apply(b);
+    const length=Math.hypot(A.x-B.x,A.y-B.y);
     if(length<.5*len||length>1.6*len)return {pose:null,reason:'missing'};
+    // Register to the starting shaft again, seeded by the incremental fit.
+    // Require support near both ends to avoid extrapolating a moving finger.
+    const ties=[];
+    const X=(seed.b.x-seed.a.x)/len,Y=(seed.b.y-seed.a.y)/len;
+    for(let j=-1;j<=10;j++)for(let i=-2;i<=2;i++){
+      const t=j/10,s=i*d*.26;
+      const x=seed.a.x+X*len*t-Y*s,y=seed.a.y+Y*len*t+X*s;
+      const tx=A.x+(B.x-A.x)*t-(B.y-A.y)*s/length,ty=A.y+(B.y-A.y)*t+(B.x-A.x)*s/length;
+      const p=flow(initial,next,x,y,tx-x,ty-y);
+      if(p&&Math.hypot(p.dx+x-tx,p.dy+y-ty)<Math.max(9,d*.55))ties.push({...p,t});
+    }
+    if(ties.filter(p=>p.t<.3).length>=3&&ties.filter(p=>p.t>.6).length>=3){
+      const ref=fit(ties,12,1.15);
+      if(ref){
+        const C=ref(seed.a),D=ref(seed.b);
+        const count=ties.filter(p=>Math.hypot(p.x+p.dx-ref(p).x,p.y+p.dy-ref(p).y)<3.5);
+        if(count.some(p=>p.t<.3)&&count.some(p=>p.t>.6)&&count.length>=7){
+          const f=Math.min(.4,count.length*.016);
+          A.x+=(C.x-A.x)*f;A.y+=(C.y-A.y)*f;
+          B.x+=(D.x-B.x)*f;B.y+=(D.y-B.y)*f;
+        }
+      }
+    }
     prev=next;pose={a:A,b:B};
     return {pose,reason:'tracked',score:Math.min(1,matches.length/30)};
   };
