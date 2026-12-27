@@ -16,6 +16,8 @@ jobs:
       - run: |
           pip -q install requests opencv-python-headless numpy
           python3 - <<'PY'
+          import sys
+          sys.stdout.reconfigure(line_buffering=True)
           import cv2,requests,numpy as np,base64,subprocess
           urls=["https://video.twimg.com/amplify_video/2131981699231997952/vid/avc1/1536x1200/S3Ej-CFWayIJSpDf.mp4?tag=29","https://video.twimg.com/amplify_video/2131860984587513856/vid/avc1/896x1120/UDaJFgJ8EM8ZIrVU.mp4?tag=29","https://video.twimg.com/amplify_video/2131599483364605952/vid/avc1/1924x1080/oKVJdS6OhkDgy-iF.mp4?tag=29","https://video.twimg.com/amplify_video/2132156288263983120/vid/avc1/2160x1920/nPX_-v43EXCO3kc3.mp4?tag=29","https://raw.githubusercontent.com/RiRi-y/unwritten-benchmark/main/samples/live%3A%20above/above-1_muted.mp4","https://raw.githubusercontent.com/nedwalsch/penreader/main/samples/unwritten-why.webm"]
           def frames(i):
