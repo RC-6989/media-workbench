@@ -51,14 +51,14 @@ function flow(A,B,x,y,dx,dy){
   }
   if(cost<121*18)return {x,y,dx,dy,weight:Math.min(1,texture/600)/(1+cost/600)};
 }
-function fit(matches,tolerance,maxChange=.24){
+function fit(matches,tolerance){
   if(matches.length<4)return;
   let best=0,chosen;
   for(let k=0;k<matches.length;k+=2)for(let j=k+1;j<matches.length;j+=3){
     const a=matches[k],b=matches[j],u=b.x-a.x,v=b.y-a.y,d=u*u+v*v;
     if(d<256)continue;
     const i=((b.dx-a.dx)*u+(b.dy-a.dy)*v)/d,r=((b.dy-a.dy)*u-(b.dx-a.dx)*v)/d;
-    if(Math.abs(i)>maxChange*.5||Math.abs(r)>maxChange)continue;
+    if(Math.abs(i)>.12||Math.abs(r)>.24)continue;
     let score=0;
     for(const p of matches){
       const x=p.x-a.x,y=p.y-a.y;
@@ -85,10 +85,30 @@ function fit(matches,tolerance,maxChange=.24){
   x/=w;y/=w;dx/=w;dy/=w;
   return p=>({x:p.x+dx+alpha*(p.x-x)-beta*(p.y-y),y:p.y+dy+beta*(p.x-x)+alpha*(p.y-y)});
 }
+// Regularize poorly constrained similarity fits on short or smooth barrels.
+// The cap is comparatively rigid while fingers can cover the lower end.
+function steady(gray,w,h,seed){
+  const len=Math.hypot(seed.b.x-seed.a.x,seed.b.y-seed.a.y);
+  const span=Math.min(len, Math.max(28,seed.diameter*2.4));
+  const short=pose=>{
+    const {a,b}=pose,scale=span/Math.hypot(b.x-a.x,b.y-a.y);
+    return {a,b:{x:a.x+(b.x-a.x)*scale,y:a.y+(b.y-a.y)*scale}};
+  };
+  const {a,b}=short(seed);
+  let match;
+  try{match=followBarrel(gray,w,h,a,b,seed.diameter);}catch{return;}
+  return (gray,prediction)=>{
+    const {pose,score}=match(gray,short(prediction));
+    if(!pose||score<.72)return;
+    const {a,b}=pose;
+    return {a,b:{x:a.x+(b.x-a.x)*len/span,y:a.y+(b.y-a.y)*len/span},score};
+  };
+}
+
 function flowTracker(gray,w,h,seed){
   let prev=pyramid(gray,w,h),pose=seed;
-  const initial=prev;
   const d=seed.diameter,len=Math.hypot(seed.a.x-seed.b.x,seed.a.y-seed.b.y);
+  const direct=len<3*d||d>len*.14&&d>=32&&len>=5*d ? steady(gray,w,h,seed):null;
   return (gray,reset)=>{
     if(reset){prev=pyramid(gray,w,h);pose=reset;return;}
     const next=pyramid(gray,w,h),{a,b}=pose;
@@ -100,33 +120,21 @@ function flowTracker(gray,w,h,seed){
       if(p)matches.push(p);
     }
     const apply=fit(matches,6.25);
-    if(!apply)return {pose:null,reason:'missing'};
-    let A=apply(a),B=apply(b);
+    if(!apply&&!direct)return {pose:null,reason:'missing'};
+    let A=apply?apply(a):a,B=apply?apply(b):b;
+    if(direct){
+      const cap=direct(gray,{a:A,b:B});
+      if(!cap&&!apply)return {pose:null,reason:'missing'};
+      if(cap){
+        const blend=(p,q,k)=>({x:p.x*(1-k)+q.x*k,y:p.y*(1-k)+q.y*k});
+        const gain=apply?Math.min(.86,.25+(cap.score-.72)*2.2):1;
+        A=blend(A,cap.a,gain);B=blend(B,cap.b,gain*Math.min(1,2.4*d/len));
+      }
+      const delta=(len/Math.hypot(A.x-B.x,A.y-B.y)-1)*.13;
+      B.x+=(B.x-A.x)*delta;B.y+=(B.y-A.y)*delta;
+    }
     const length=Math.hypot(A.x-B.x,A.y-B.y);
     if(length<.5*len||length>1.6*len)return {pose:null,reason:'missing'};
-    // Register to the starting shaft again, seeded by the incremental fit.
-    // Require support near both ends to avoid extrapolating a moving finger.
-    const ties=[];
-    const X=(seed.b.x-seed.a.x)/len,Y=(seed.b.y-seed.a.y)/len;
-    for(let j=-1;j<=10;j++)for(let i=-2;i<=2;i++){
-      const t=j/10,s=i*d*.26;
-      const x=seed.a.x+X*len*t-Y*s,y=seed.a.y+Y*len*t+X*s;
-      const tx=A.x+(B.x-A.x)*t-(B.y-A.y)*s/length,ty=A.y+(B.y-A.y)*t+(B.x-A.x)*s/length;
-      const p=flow(initial,next,x,y,tx-x,ty-y);
-      if(p&&Math.hypot(p.dx+x-tx,p.dy+y-ty)<Math.max(9,d*.55))ties.push({...p,t});
-    }
-    if(ties.filter(p=>p.t<.3).length>=3&&ties.filter(p=>p.t>.6).length>=3){
-      const ref=fit(ties,12,1.15);
-      if(ref){
-        const C=ref(seed.a),D=ref(seed.b);
-        const count=ties.filter(p=>Math.hypot(p.x+p.dx-ref(p).x,p.y+p.dy-ref(p).y)<3.5);
-        if(count.some(p=>p.t<.3)&&count.some(p=>p.t>.6)&&count.length>=7){
-          const f=Math.min(.4,count.length*.016);
-          A.x+=(C.x-A.x)*f;A.y+=(C.y-A.y)*f;
-          B.x+=(D.x-B.x)*f;B.y+=(D.y-B.y)*f;
-        }
-      }
-    }
     prev=next;pose={a:A,b:B};
     return {pose,reason:'tracked',score:Math.min(1,matches.length/30)};
   };

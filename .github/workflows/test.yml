@@ -37,6 +37,7 @@ jobs:
           # Only the camera view of the hand. Crop out captions, traces and writing.
           crops=[(0,0,.558,.596),(0,.063,.49,.278),(0,.74,.312,.999),(.505,.002,1,.493),(0,0,1,.438),(0,0,1,.438)]
           for i,(l,t,r,b) in enumerate(crops):
+           if i not in [0,1]:continue
            path='/tmp/test.rgb'
            with open(path,'wb') as out:
             n=0
@@ -64,9 +65,4 @@ jobs:
            print("FRAME"+str(i)+"="+base64.b64encode(cv2.imencode('.jpg',a,[1,65])[1]).decode())
           
           
-          for user,post in [('gaoyy9','2132064896368205997'),('EHuanglu','2132090341276959035')]:
-           try:
-            tr=requests.get('https://api.fxtwitter.com/'+user+'/status/'+post,timeout=8).json()['tweet']
-            print('INFO post',user,repr(tr['text'])[:500])
-           except Exception as e:print("INFO no post",str(e))
           PY
