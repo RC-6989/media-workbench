@@ -51,7 +51,7 @@ try {
     if(hash==='#cuts')console.log("Results", hash, (await mount.innerText()).replaceAll("\n"," ").slice(-480));
     if(hash==='#pen'){
       await page.setViewportSize({width:390,height:844});
-      console.log('PHOTOphonepen='+(await page.screenshot({type:"jpeg",quality:65,fullPage:true})).toString("base64"));
+
       await page.setViewportSize({width:1280,height:800});
       if(!await mount.locator(".trace-tools").evaluate(el=>el.open))await mount.locator(".trace-tools > summary").click();
       await mount.locator('.plane summary').click();
@@ -82,8 +82,24 @@ try {
       await page.setViewportSize({width:1280,height:800});
     }
     if(hash==='#pen') await checkClip(page).catch(err=>{console.log('Video test',err);errors.push('H.264 '+err.message);});
+    if(hash==='#pen'){
+      const {spawnSync}=await import("node:child_process");
+      const clip=spawnSync("node_modules/@ffmpeg-installer/linux-x64/ffmpeg",
+        ["-loglevel","error","-y","-i","dist/samples/lettering.mp4","-vf","transpose=1","-an","-c:v","libx264","/tmp/portrait.mp4"]);
+      assert.equal(clip.status,0);
+      await page.setViewportSize({width:375,height:812});
+      await mount.locator('input[type=file]').setInputFiles('/tmp/portrait.mp4');
+      const source=mount.locator('.portrait [data-source]');
+      await source.waitFor();
+      const box=await source.boundingBox();
+      assert.ok(Math.abs(box.width/box.height-360/640)<.015,'Keep tap coordinates aligned with portrait footage '+JSON.stringify(box));
+      await mount.locator('[data-feature]').click();
+      await source.click({position:{x:box.width*.70,y:box.height*.24}});
+      await mount.getByText(/Point selected/).waitFor();
+      console.log("Portrait source",JSON.stringify(box));
+    }
     await page.setViewportSize({width:390,height:844});
-    if(hash==="#scan"||hash==="#strip")console.log("PHOTO"+hash.slice(1)+"mobile="+(await page.screenshot({type:"jpeg",quality:65,fullPage:true})).toString("base64"));
+
     const overflow=await page.evaluate(()=>[...document.querySelectorAll('#mount, #mount *')].filter(n=>n.offsetWidth&&n.getBoundingClientRect().right>innerWidth+1).map(n=>[n.tagName,n.className,n.getBoundingClientRect().right]).slice(0,4));
     assert.deepEqual(overflow,[],hash+' should fit a 390px screen');
     for(const width of [320,375,430,768,1280]){
@@ -96,7 +112,7 @@ try {
   await page.setViewportSize({width:390,height:844});
   await page.locator('.card').first().waitFor();
   assert.ok(await page.evaluate(()=>document.body.scrollWidth <= innerWidth));
-  console.log("PHOTOcatalog="+(await page.screenshot({type:"jpeg",quality:72,fullPage:true})).toString("base64"));
+
   assert.deepEqual(errors,[]);
   if (process.env.GITHUB_REF === 'refs/heads/main') {
     const live = await browser.newPage();
@@ -108,6 +124,12 @@ try {
     assert.equal(live.url(), 'https://media-workbench-rust.vercel.app/#pen');
     await live.locator('[data-demo]').click();
     await live.locator('[data-post]').waitFor();
+    for(const id of ["strip","scan","ink"]){
+      await live.getByRole("link",{name:"All tools",exact:true}).click();
+      await live.locator('a[href="#'+id+'"]').click();
+      await live.locator('[data-example]').click();
+      await live.locator('.document-result [data-save]').waitFor();
+    }
     console.log('Public deployment verified');
   }
 } finally { await browser.close(); }

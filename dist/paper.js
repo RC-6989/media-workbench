@@ -280,9 +280,9 @@ function refine(quad,src,bg){
         const merit=(high-low)/(high+32)-low/85-.012*Math.max(0,k);
         if(merit>best){best=merit;offset=k;}
       }
-      if(best>.25)points.push([t,offset+.61]);
+      if(best>.25)points.push([t,offset+1.11]);
     }
-    let start=0,slope=0;
+    let start=1,slope=0;
     if(points.length>n*.25){
       const mid=a=>a.sort((a,b)=>a-b)[a.length>>1];
       start=mid(points.map(p=>p[1]));

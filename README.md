@@ -11,11 +11,23 @@ Media Workbench is a collection of six browser tools for handwriting, documents,
 | Tool | Input and result |
 | --- | --- |
 | [Pen motion tracer](https://media-workbench-rust.vercel.app/#pen) | Track a visible part of a pen in video or reopen a track CSV. Review estimated strokes and export SVG, PNG or CSV. |
-| [Document reassembly](https://media-workbench-rust.vercel.app/#strip) | Reorder 2–15 vertical strips using edge differences, then check each join. Requires pieces from a single page with similar heights. |
-| [Document scanner](https://media-workbench-rust.vercel.app/#scan) | Adjust the corners of a photographed page and correct perspective, shadows or contrast. |
-| [Ink extractor](https://media-workbench-rust.vercel.app/#ink) | Separate visible handwriting from light paper and save the ink as a transparent PNG. |
+| [Document reassembly](https://media-workbench-rust.vercel.app/#strip) | Automatically locate, rotate and join strips or rectangular cross-cuts from one page or photo. |
+| [Document scanner](https://media-workbench-rust.vercel.app/#scan) | Find the page, correct perspective and even out shadows. Adjust the corners if needed. |
+| [Ink extractor](https://media-workbench-rust.vercel.app/#ink) | Straighten a page and separate strokes from uneven lighting. Save a transparent PNG. |
 | [Image comparison](https://media-workbench-rust.vercel.app/#diff) | Compare two aligned images of the same size, adjust the change threshold and export a difference map. |
 | [Scene detector](https://media-workbench-rust.vercel.app/#cuts) | Locate likely hard cuts by comparing color distributions across a grid of video regions. Review timestamps and export a storyboard or CSV. |
+
+## Reassemble a photo or document
+
+Choose one overhead photo of separated pieces or select 2–96 individual crops together. Keep the printed side facing up and leave visible space around each piece. A plain contrasting surface and even light give the detector the clearest edges. Use pieces from one complete page. Processing starts immediately.
+
+The detector estimates the background from the perimeter and fits rotated rectangles around connected regions. The solver compares edge colors and gradients, searches both orientations of each piece and evaluates candidate row and column counts. Up to 15 strips can use an exact ordering search. Larger and two-dimensional layouts use a bounded search. The app has no copy of the original when ordering the pieces. The sample is a real photo digitally cut into eight rotated fragments.
+
+The best matches come from complete grids of similar rectangular pieces with detail crossing the cuts. Blank margins, repeated patterns, uneven cross-cuts, touching pieces, missing fragments and heavy shadows can cause incorrect joins. A whole image may be upside down because a half-turn preserves every seam. Use Rotate if needed. The solver does not synthesize missing text.
+
+## Scan or extract ink
+
+Both tools look for the four edges of the page and remap the original pixels to a rectangle. A local estimate of paper brightness compensates for shadows and color casts. If no page boundary is clear, the full frame is kept. Compare the result with **Original** or use **Edit corners** to adjust the crop. For faint handwriting, reduce the cutoff. Glare, blur or an object covering the writing can destroy detail.
 
 ## Reconstruct handwriting
 

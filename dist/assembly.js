@@ -14,7 +14,9 @@ export function split(src){
     const [w,h]=sizes(quad);
     const q=w>h?turn(quad):quad;
     const [W,H]=sizes(q);
-    return project(src,q,[W,H]);
+    const tile=project(src,q,[W,H]);
+    tile.bleed=1;
+    return tile;
   });
 }
 
@@ -93,7 +95,7 @@ function scores(variants,side){
   return raw.map((row,i)=>Float64Array.from(row,(d,j)=>{
     if(!isFinite(d))return -Infinity;
     const background=Math.sqrt((middle[i]+1)*(middle[j^1]+1));
-    return Math.log(background/(d+1));
+    return Math.log(background/(d+1))+.18;
   }));
 }
 
@@ -154,7 +156,7 @@ export function arrange(tiles,photo=false){
   for(let cols=1;cols<=n;cols++){
     if(n%cols)continue;
     const rows=n/cols,aspect=cols*w/(rows*h);
-    if(rows>1&&(aspect<.32||aspect>3.4))continue;
+    if(rows>1&&(aspect<.46||aspect>2.6))continue;
     let result=rows===1&&n<=15?path(X):grid(X,Y,cols);
     if(rows>1&&cols>1){
       const transposed=grid(Y,X,rows);
@@ -162,7 +164,7 @@ export function arrange(tiles,photo=false){
         order:result.order.map((_,i)=>transposed.order[i%cols*rows+Math.floor(i/cols)])};
     }
     const joins=2*n-cols-rows;
-    const merit=result.score/Math.max(1,joins)**.62-.24*Math.abs(Math.log(aspect));
+    const merit=result.score/Math.max(1,joins)**.62-.9*Math.abs(Math.log(aspect));
     if(!best||merit>best.merit)best={...result,cols,rows,merit};
   }
   const {cols,rows}=best;
