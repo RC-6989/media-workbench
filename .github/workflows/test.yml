@@ -41,6 +41,7 @@ jobs:
            with open(path,'wb') as out:
             n=0
             for j,(a,fps) in enumerate(frames(i)):
+             if i==3 and j/fps>=4.0:break
              if j/fps+0.00001<n/30:continue
              h,w=a.shape[:2]
              a=a[int(h*t):int(h*b),int(w*l):int(w*r)]

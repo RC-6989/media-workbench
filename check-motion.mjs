@@ -12,7 +12,7 @@ if(seed){
  try{
  const track=followMotion(start,w,h,seed);
  for(let i=0;i<n;i++){
-  const m=track(luminance(read(i)));
+  const rgba=read(i),m=track(luminance(rgba),rgba);
   points.push(m.pose?[m.pose.a.x,m.pose.a.y,m.pose.b.x,m.pose.b.y].map(v=>+v.toFixed(1)):null);
  }
  }catch(e){console.log('ERR',e.message)}

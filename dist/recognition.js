@@ -104,3 +104,100 @@ export function candidates(scores,dict,width=60){
   }
   return live.filter(e=>dict.rank.has(e.s)).map(e=>({word:e.s,score:scale+Math.log(e.total)-.14*Math.log(5+dict.rank.get(e.s))})).sort((a,b)=>b.score-a.score).slice(0,5);
 }
+
+// Recover a left-to-right axis from robust temporal chords. Test several
+// possible page foreshortenings without referencing any expected phrase.
+function smooth(a){
+  return a.map((p,i)=>{
+    const left=a[i-1]||p,right=a[i+1]||p;
+    return p.map((x,k)=>(left[k]+2*x+right[k])/4);
+  });
+}
+const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const quantile=(a,p)=>a.slice().sort((a,b)=>a-b)[Math.floor((a.length-1)*p)];
+function normalize(input){
+  let points=smooth(input);
+  const extent=xy=>Math.hypot(...[0,1].map(k=>quantile(xy.map(p=>p[k]),.95)-quantile(xy.map(p=>p[k]),.05)));
+  const size=extent(points);
+  if(size<6)return;
+  const first=points.findIndex(p=>distance(p,points[0])>.022*size);
+  const last=points.findLastIndex(p=>distance(p,points.at(-1))>.022*size);
+  points=points.slice(Math.max(0,first-1),last+2);
+  if(points.length<12)return;
+  const n=points.length,chords=[];
+  for(let i=0;i<n*.5;i+=Math.max(1,n>>5))for(let j=Math.ceil(i+.4*n);j<n;j+=Math.max(1,n>>5)){
+    const d=distance(points[i],points[j]);
+    if(d>size*.26)chords.push([(points[j][0]-points[i][0])/d,(points[j][1]-points[i][1])/d]);
+  }
+  if(!chords.length)return;
+  const c=quantile(chords.map(p=>p[0]),.5),s=quantile(chords.map(p=>p[1]),.5);
+  const roll=Math.atan2(s,c);
+  const turn=angle=>points.map(([x,y])=>[x*Math.cos(angle)+y*Math.sin(angle),y*Math.cos(angle)-x*Math.sin(angle)]);
+  const xy=turn(roll);
+  const xs=xy.map(p=>p[0]),ys=xy.map(p=>p[1]);
+  const aspect=(quantile(xs,.96)-quantile(xs,.04))/(quantile(ys,.96)-quantile(ys,.04));
+  if(!Number.isFinite(aspect)||aspect>18||aspect<.68)return;
+  return {xy,roll,aspect};
+}
+export function readWord(infer,dict,input){
+  const state=normalize(input);
+  if(!state)return [];
+  const {xy,aspect}=state;
+  const all=new Map();
+  const variants=[[0,1],[0,.72],[0,1.4],[-.12,1],[.12,1],[0,-1],[0,-.72],[0,-1.4]];
+  for(const [angle,stretch] of variants){
+    const projected=xy.map(([x,y])=>[x+y*angle,(y-x*angle)*stretch]);
+    const results=candidates(infer(projected),dict);
+    for(const [k,{word,score}] of results.entries()){
+      let v=all.get(word);
+      if(!v)all.set(word,v={word,votes:0,best:-Infinity,mass:0,first:0});
+      const quality=score/Math.max(3,word.length);
+      v.best=Math.max(v.best,quality);
+      v.votes++;
+      if(!k)v.first++;
+      v.mass+=Math.exp(Math.max(-24,quality*1.6))*(k===0?1:.4);
+    }
+  }
+  return [...all.values()].sort((a,b)=>b.mass-a.mass).slice(0,4);
+}
+
+// Split only at sustained travel between words or a pause followed by travel.
+// Never bridge a loss of tracking that spans more than a few frames.
+export function readMotion(infer,dict,path,fps){
+  const valid=path.filter(Boolean);
+  if(valid.length<14||valid.length<path.length*.72)return [];
+  const result=[],limit=Math.max(3,Math.round(.16*fps));
+  let start=path.findIndex(Boolean),end=start;
+  const segment=(a,b)=>{
+    const xy=path.slice(a,b+1).filter(Boolean);
+    if(xy.length<14)return;
+    if(xy.length>fps*8.5)return;
+    const top=readWord(infer,dict,xy);
+    if(top.length&&top[0].first>=2&&top[0].best>-2.5&&top[0].mass>.08){
+      result.push({a,b,words:top.filter(t=>t.mass>top[0].mass*.11).slice(0,3).map(t=>t.word)});
+    }
+  };
+  const split=(a,b)=>{
+    const k=Math.max(2,Math.round(fps*.12));
+    const speed=[];
+    for(let i=a;i<=b-k;i++)if(path[i]&&path[i+k])speed.push(distance(path[i],path[i+k]));
+    const typical=quantile(speed,.5);
+    let last=a;
+    for(let i=a+k*3;i<b-k*4;i++){
+      if(!path[i]||!path[i+k])continue;
+      const d=distance(path[i],path[i+k]);
+      if(d<Math.max(8,typical*3.5))continue;
+      const pause=path[i-k*2]&&distance(path[i-k*2],path[i])<typical*.55;
+      if(!pause&&d<typical*5)continue;
+      if(i-last<fps*.55||b-i<fps*.55)continue;
+      segment(last,i);last=i+k;i+=k*2;
+    }
+    segment(last,b);
+  };
+  for(let i=start+1;i<path.length;i++)if(path[i]){
+    if(i-end>limit){split(start,end);start=i;}
+    end=i;
+  }
+  split(start,end);
+  return result;
+}

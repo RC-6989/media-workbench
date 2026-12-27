@@ -1,3 +1,5 @@
+import {locate} from "./locate.js";
+import {followMotion} from "./flow.js";
 import {calibrate} from "./calibration.js";
 import {analyse,layout,readTrack,pageMapping} from "./review.js";
 import { sampleButton } from "./samples.js";
@@ -173,14 +175,15 @@ export function pen(id, root) {
       <input type=file accept="video/*" hidden>
       <div class="row"><button class="primary" data-open>Choose video</button>
       <button data-import>Open CSV</button><button data-demo>Try sample</button></div>
-      <p data-file>Use a fixed camera with a clear view of the pen. For a hidden page, see the recording guide below.</p>
+      <p data-file>Choose a recording, then tap Analyze video. No setup movements needed.</p>
     </div>
-    <details class="pen-guide"><summary>Recording with the page hidden</summary>
-      <p>Keep the pen shaft in view. Start by touching the four corners of a rectangle around the writing area, clockwise from the writer’s top left. Hold each for half a second. Pause once more where the first letter starts, then write.</p>
-      <p>After tracing, open <b>Correct an angled view</b>, enter the rectangle’s width divided by its height, then choose <b>Use five pauses</b>. A camera level with the paper loses the depth needed to recover the strokes.</p>
+    <details class="pen-guide"><summary>How to get a clearer reading</summary>
+      <p>Use a steady close-up of one word. Keep the upper shaft, grip and hand in frame. The tip and writing can be hidden. Strong blur, an edge-on camera and a pen moving out of view can make the result unreadable.</p>
     </details>
     <p role=status></p>
     <div data-controls hidden>
+      <div class="motion-start"><button data-analyze class=primary>Analyze video</button>
+      <span>Automatic pen detection · English word estimates</span></div>
       <div class="row pen-toolbar">
         <div class="segments" aria-label="Tracking method">
           <button data-plain aria-pressed="true">Barrel</button><button data-feature aria-pressed="false">Tip or grip</button>
@@ -230,6 +233,11 @@ export function pen(id, root) {
         <p data-log role=status></p>
       </section>
       <div data-post hidden>
+        <section class="motion-reading" aria-label="Word estimates">
+          <div class="motion-title"><h3>Possible words</h3><span>Beta</span></div>
+          <div data-words aria-live="polite"></div>
+          <p data-wordnote></p>
+        </section>
         <details class="trace-tools" open><summary>Adjust handwriting</summary>
           <div class="row">
             <button data-auto>Level writing</button>
@@ -243,7 +251,7 @@ export function pen(id, root) {
             <p>For a fixed camera, mark a rectangle on the writing surface, such as the page itself. Use the writer’s left and right. The rectangle should surround the writing.</p>
             <div class=row><label>Width ÷ height <input data-ratio type=number min=".1" max="10" step=".01" value=".77"></label>
             <button data-map>Mark corners</button><button data-unmap disabled>Clear corners</button></div>
-            <p>Page hidden? Use the four corner pauses and the pause at the first letter from the recording guide.</p>
+            <p>Optional for clips recorded with a reference rectangle. Hold the pen briefly at each corner clockwise from the upper left, then at the first letter.</p>
             <button data-calibrate>Use five pauses</button><p data-calstatus role=status></p>
           </details>
           <div class="trace-sliders">
@@ -544,7 +552,7 @@ export function pen(id, root) {
     pending=null;
     if(diameter)$("diameter").value=diameter;
     $("thick").textContent=$("diameter").value+" px";
-    $("guide").textContent="Check the blue line. To correct it, tap the shaft and then the nib. If the nib is hidden, set Hidden length to position the orange dot.";
+    $("guide").textContent="Check the blue line. Tap twice along the pen to correct it. If needed, adjust Hidden length to place the orange dot." ;
     $("swap").disabled=false;
     overlay(seed);
   }
@@ -555,7 +563,7 @@ export function pen(id, root) {
     if(s)setSeed(s.a,s.b,s.diameter);
     else {
       overlay(null);
-      $("guide").textContent="Select the pen manually. Tap two visible points along the shaft toward the tip, or switch to Tip or grip for one point.";
+      $("guide").textContent="Analyze video searches for a moving pen. You can also tap two points along the shaft toward the tip.";
       $("swap").disabled=true;
     }
   }
@@ -605,6 +613,7 @@ export function pen(id, root) {
     $("until").textContent = (+$("time").value).toFixed(3) + " s";
   }
   const clear = () => {
+    reading++;clearTimeout(delay);
     resetPage();eraseMode(false);
     wiping=null;
     $("empty").hidden=false;
@@ -668,7 +677,7 @@ export function pen(id, root) {
   }
   function busy(state) {
     for (const key of [
-      "feature","patch","plain","marked","pick","swap","in","out","full","offset","diameter",
+      "analyze","feature","patch","plain","marked","pick","swap","in","out","full","offset","diameter",
       "run",
       "play",
       "time",
@@ -680,6 +689,7 @@ export function pen(id, root) {
       "fps",
     ])
       $(key).disabled = state;
+    $("analyze").textContent=state?"Analyzing…":"Analyze video";
     $("stop").hidden = !state;
     $("swap").disabled=state||!seed;
     $("progress").hidden = !state;
@@ -853,6 +863,45 @@ export function pen(id, root) {
       clear();
       $("limit").textContent = $("tol").value;
     };
+  let reader,reading=0,delay;
+  function requestWords(){
+    const version=++reading,words=$("words"),note=$("wordnote");
+    clearTimeout(delay);
+    words.textContent="Reading pen motion…";note.textContent="";
+    const fail=()=>{words.textContent="The word model could not load. Your trace is still available.";};
+    delay=setTimeout(()=>{
+      if(!root.isConnected||version!==reading)return;
+      if(!reader){
+        try{reader=new Worker(new URL("./word-worker.js",import.meta.url),{type:"module"});}
+        catch{return fail();}
+        reader.onerror=()=>{reader?.terminate();reader=null;fail();};
+        reader.onmessage=({data})=>{
+          if(data.version!==reading)return;
+          if(data.error)return fail();
+          words.replaceChildren();
+          if(!data.result.length){
+            words.textContent="No reliable word match";
+            note.textContent="Try a shorter range around one word. Check that the blue line stays on the pen.";
+            return;
+          }
+          for(const {a,b,words:options} of data.result){
+            const row=document.createElement("div"),time=document.createElement("button");
+            time.textContent=records[a].t.toFixed(1)+"–"+records[b].t.toFixed(1)+" s";
+            time.onclick=()=>{pause();move(records[a].t);};
+            row.append(time);
+            for(const [i,word] of options.entries()){
+              const el=document.createElement(i?"span":"strong");
+              el.textContent=word;row.append(el);
+            }
+            words.append(row);
+          }
+          note.textContent="Ranked English guesses from motion. Check the trace before relying on them.";
+        };
+      }
+      const path=projected().map(r=>r.point?[r.point.x*($("x").checked?-1:1),r.point.y*($("y").checked?-1:1)]:null);
+      reader.postMessage({version,path,fps:(records.length-1)/(records.at(-1).t-records[0].t)});
+    },180);
+  }
   function render() {
     adjusted=review();
     const groups = strokes(
@@ -922,6 +971,7 @@ export function pen(id, root) {
       width +
       '"/></svg>';
     $("post").hidden = false;
+    requestWords();
     if(!root.classList.contains("reviewing")){
       setupDetails.open=!matchMedia("(max-width:720px)").matches;
       tuning.open=!matchMedia("(max-width:720px)").matches;
@@ -937,7 +987,7 @@ export function pen(id, root) {
       $("width").textContent = $("size").value;
       render();
     };
-  async function run() {
+  async function run(automatic=false) {
     if (!ready || running) return;
     pause();
     clear();
@@ -960,7 +1010,7 @@ export function pen(id, root) {
         "Use 2–900 samples within the clip and a minimum area of 1–2000 whole pixels.";
       return;
     }
-    if(plain && (!seed || seed.time<from-.002 || seed.time>to+.002)){
+    if(!automatic && plain && (!seed || seed.time<from-.002 || seed.time>to+.002)){
       $("log").textContent="Choose a frame inside the time range and mark the pen in the preview.";
       return;
     }
@@ -978,6 +1028,23 @@ export function pen(id, root) {
     progress.max = count;
     progress.value = 0;
     try {
+      if(automatic){
+        const frames=[];
+        $("log").textContent="Finding the moving pen…";
+        for(const index of [0,5,11,18,28]){
+          await waitForFrame(video,Math.min(duration-.0001,from+Math.min(index,count-1)/fps+.001),controller.signal);
+          controller.signal.throwIfAborted();
+          show(from+Math.min(index,count-1)/fps);
+          frames.push(raw.data);
+        }
+        const w=source.width,h=source.height,base=luminance(frames[0]);
+        const found=locate(frames,w,h)||suggest(base,w,h);
+        if(!found)throw Error("No moving shaft found. Tap the shaft twice or use Tip or grip.");
+        seed={...found,gray:base,time:from};
+        $("diameter").value=found.diameter;
+        $("thick").textContent=$("diameter").value+" px";
+        $("guide").textContent="The blue line follows the shaft. The orange point estimates the nib.";
+      }
       // Follow both ways from the chosen calibration frame. Always register
       // against the original patch, never paint the overlay onto the input.
       const anchor=plain?Math.min(count-1,Math.max(0,Math.round((seed.time-from)*fps))):0;
@@ -987,14 +1054,14 @@ export function pen(id, root) {
       let follow;
       for(let j=0;j<count;j++){
         const i=positions[j],t=from+i/fps;
-        if(plain && (i===anchor || i===anchor-1))follow=feature?followFeature(seed.gray,source.width,source.height,seed.a,+$("patch").value):followBarrel(seed.gray,source.width,source.height,seed.a,seed.b,+$("diameter").value);
+        if(plain && (i===anchor || i===anchor-1))follow=automatic?followMotion(seed.gray,source.width,source.height,seed):feature?followFeature(seed.gray,source.width,source.height,seed.a,+$("patch").value):followBarrel(seed.gray,source.width,source.height,seed.a,seed.b,+$("diameter").value);
         // A timestamp rounded to the previous frame boundary can return
         // the preceding decoded image. Step 1 ms inside the desired frame.
         if (video) await waitForFrame(video, Math.min(t+.001,duration-.0001), controller.signal);
         controller.signal.throwIfAborted();
         show(t);
         if(plain){
-          const match=follow(luminance(raw.data));
+          const match=follow(luminance(raw.data),automatic?raw.data:undefined);
           records[i]=feature?{...match,t}:{...match,point:tip(match.pose,offset()),t};
           overlay(match.pose);
         }else records[i]={...next(find(raw.data,color,tolerance,area)),t};
@@ -1059,7 +1126,12 @@ export function pen(id, root) {
     $("warning").textContent = "Section restored.";
     render();
   };
-  $("run").onclick = run;
+  $("analyze").onclick=()=>{
+    if(!ready||running||csvOnly)return;
+    $("offset").value=60;$("distance").textContent="60%";manualExtension=false;
+    method(true);run(true);
+  };
+  $("run").onclick = ()=>run();
   $("stop").onclick = () => running?.abort();
   function save(blob, ext) {
     if (!blob) {
@@ -1094,6 +1166,7 @@ export function pen(id, root) {
     );
   };
   return () => {
+    reading++;clearTimeout(delay);reader?.terminate();
     dispose();
     root.ondragover = root.ondrop = null;
   };

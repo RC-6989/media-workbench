@@ -1,4 +1,5 @@
 import {followBarrel} from './barrel.js';
+import {locate} from './locate.js';
 // Sparse pyramidal Lucas–Kanade flow on the shaft. The robust similarity fit
 // allows the apparent length to change when the pen tilts toward the camera.
 function pyramid(data,w,h){
@@ -112,8 +113,8 @@ export function followMotion(gray,w,h,seed){
   const motion=flowTracker(gray,w,h,seed);
   const reference=followBarrel(gray,w,h,seed.a,seed.b,seed.diameter);
   const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
-  let last=seed,lost=0;
-  return gray=>{
+  let last=seed,lost=0,previous;
+  return (gray,rgba)=>{
     const optical=motion(gray);
     if(optical.pose){
       const p=optical.pose;
@@ -127,6 +128,18 @@ export function followMotion(gray,w,h,seed){
       return match;
     }
     lost++;
+    if(rgba&&lost%4===1)previous=rgba;
+    if(previous&&rgba&&lost%4===0){
+      const next=locate([rgba,previous],w,h);
+      if(next){
+        const length=distance(next.a,next.b),base=distance(seed.a,seed.b);
+        const cos=((next.a.x-next.b.x)*(last.a.x-last.b.x)+(next.a.y-next.b.y)*(last.a.y-last.b.y))/(length*distance(last.a,last.b));
+        if(cos>.72&&length>base*.44&&length<base*1.85&&distance(next.a,last.a)<Math.hypot(w,h)*.32){
+          motion(gray,next);last=next;lost=0;
+          return {pose:next,reason:"tracked",score:.68};
+        }
+      }
+    }
     return {pose:null,reason:'missing',score:match.score||0};
   };
 }
