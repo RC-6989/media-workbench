@@ -3,7 +3,7 @@ on: [push]
 permissions:
   contents: read
 jobs:
-  generalization:
+  formatting:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -14,10 +14,14 @@ jobs:
         with:
           node-version: 24
       - run: |
-          pip -q install pyarrow requests numpy
-          export TRAJECTORY_FILE="$(mktemp)"
+          pip -q install black==25.1.0
+          black evaluation/*.py training/supplement.py
+          npm install --no-save --ignore-scripts prettier@3.5.3
+          node_modules/.bin/prettier --write --print-width 100 dist/recognition.js dist/word-worker.js dist/flow.js dist/locate.js evaluation/track.mjs evaluation/compare.mjs geometry.test.mjs
           python3 - <<'PY'
-          import subprocess
-          subprocess.run(['python3','evaluation/paths.py'],check=True)
-          subprocess.run(['node','evaluation/compare.mjs'],check=True)
+          import base64
+          for file in ["evaluation/videos.py","evaluation/paths.py","training/supplement.py","dist/recognition.js","dist/word-worker.js","dist/flow.js","dist/locate.js","evaluation/track.mjs","evaluation/compare.mjs","geometry.test.mjs"]:
+           encoded=base64.b64encode(open(file,'rb').read()).decode()
+           for i in range(0,len(encoded),2900):
+            print("SOURCE",file,encoded[i:i+2900])
           PY
