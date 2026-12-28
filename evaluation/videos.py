@@ -30,7 +30,7 @@ crops=[(0,0,.558,.596),(0,.063,.49,.278),(0,.74,.312,.999),(.505,.002,1,.493),(0
 temp = tempfile.TemporaryDirectory()
 tmp = pathlib.Path(temp.name)
 for i,(l,t,r,b) in enumerate(crops):
- if i>=6 and "--holdout" not in sys.argv:continue
+ if ("--holdout" in sys.argv) != (i>=6):continue
  path=str(tmp / 'test.rgb')
  with open(path,'wb') as out:
   n=0

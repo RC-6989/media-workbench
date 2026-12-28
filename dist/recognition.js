@@ -3,7 +3,7 @@ const T=64;
 export function network(model){
   const layers=model.map(([scale,data,bias],i)=>{
     const weights=Float32Array.from(atob(data),c=>(c.charCodeAt(0)<<24>>24)*scale);
-    return {weights,bias,dilation:[1,1,2,4,8,1,0][i]};
+    return {weights,bias,dilation:(model.length===10?[1,1,2,4,1,2,4,8,1,0]:[1,1,2,4,8,1,0])[i]};
   });
   return xy=>{
     let signal=features(xy);
@@ -22,7 +22,10 @@ export function network(model){
             for(let t=0;t<T;t++)out[y+t]+=signal[x+t]*b;
           }
         }
-        if(d)for(let t=0;t<T;t++)out[y+t]=Math.max(0,out[y+t]);
+        if(d){
+          const residual=model.length===10&&out.length===signal.length;
+          for(let t=0;t<T;t++)out[y+t]=Math.max(0,out[y+t]+(residual?.6*signal[y+t]:0));
+        }
       }
       signal=out;
     }
@@ -102,7 +105,7 @@ export function candidates(scores,dict,width=60){
     scale+=Math.log(max);
     for(const e of live){e.b/=max;e.c/=max;e.total/=max;}
   }
-  return live.filter(e=>dict.rank.has(e.s)).map(e=>({word:e.s,score:scale+Math.log(e.total)-.14*Math.log(5+dict.rank.get(e.s))})).sort((a,b)=>b.score-a.score).slice(0,5);
+  return live.filter(e=>dict.rank.has(e.s)).map(e=>({word:e.s,score:scale+Math.log(e.total)-.14*Math.log(5+dict.rank.get(e.s))})).sort((a,b)=>b.score-a.score).slice(0,12);
 }
 
 // Recover a left-to-right axis from robust temporal chords. Test several
@@ -139,27 +142,91 @@ function normalize(input){
   if(!Number.isFinite(aspect)||aspect>18||aspect<.68)return;
   return {xy,roll,aspect};
 }
+// Estimate writing complexity in units of character height. A long path
+// with many direction changes is unlikely to be a two-letter word.
+function complexity(points){
+  const f=features(points);
+  if(!f)return 0;
+  let arc=0;
+  for(let i=1;i<T;i++)arc+=Math.hypot(f[i]-f[i-1],f[i+T]-f[i+T-1]);
+  return arc/.8;
+}
+function release(points){
+  const {xy}=normalize(points)||{};
+  if(!xy||xy.length<36)return 0;
+  const k=Math.max(2,Math.min(6,Math.round(xy.length*.025)));
+  const velocity=points.slice(k).map((p,i)=>distance(p,points[i]));
+  const speed=quantile(velocity,.5);
+  let cut=0,peak=Math.max(5,speed*2.25);
+  for(let i=Math.floor(points.length*.78);i<velocity.length;i++){
+    if(velocity[i]>peak){peak=velocity[i];cut=i;}
+  }
+  if(!cut)return 0;
+  const head=points.slice(0,cut),axis=normalize(head);
+  if(!axis)return 0;
+  const ys=axis.xy.map(p=>p[1]);
+  const baseline=quantile(ys,.5),height=quantile(ys,.93)-quantile(ys,.07);
+  const tail=points.slice(cut+k).map(([x,y])=>Math.abs(y*Math.cos(axis.roll)-x*Math.sin(axis.roll)-baseline));
+  return tail.length&&quantile(tail,.15)>height*.9?cut:0;
+}
+// Average predictions from each view and its reflection. The first
+// head estimates inversion. The other nine predict two to ten letters.
+export function geometry(model,xy){
+  const evidence=new Float64Array(10);
+  for(const sign of [1,-1]){
+    const out=model(xy.map(([x,y])=>[x,y*sign]));
+    if(!out)return;
+    for(let j=0;j<10;j++)for(let i=0;i<T;i++)evidence[j]+=out[j*T+i]*(j?1:sign)/(2*T);
+  }
+  const peak=Math.max(...evidence.subarray(1));
+  return {inversion:evidence[0],length:Array.from(evidence.subarray(1),v=>v-peak)};
+}
 export function readWord(models,dict,input){
-  const state=normalize(input);
+  const trim=release(input);
+  const state=normalize(trim?input.slice(0,trim):input);
   if(!state)return [];
   const {xy,aspect}=state;
   const all=new Map();
-  const variants=[[0,1],[0,.72],[0,1.4],[-.12,1],[.12,1],[0,-1],[0,-.72],[0,-1.4]];
-  for(const infer of models)for(const [angle,stretch] of variants){
+  const prior=models.geometry?geometry(models.geometry,xy):null;
+  const raw=new Map();
+  const variants=[1,-1].flatMap(sign=>[0,-.14,.14].flatMap(a=>[.72,1,1.32].map(h=>[a,sign*h])));
+  for(const [angle,stretch] of variants){
+    const flipped=Math.sign(stretch)*(prior?.inversion||0);
+
     const projected=xy.map(([x,y])=>[x+y*angle,(y-x*angle)*stretch]);
-    const results=candidates(infer(projected),dict);
-    for(const [k,{word,score}] of results.entries()){
-      let v=all.get(word);
-      if(!v)all.set(word,v={word,votes:0,best:-Infinity,mass:0,first:0});
-      const quality=score/Math.max(3,word.length);
+    const arc=complexity(projected);
+    for(const infer of models){
+    const scores=infer(projected);
+    if(!scores)continue;
+    let greedy="",prev=0;
+    for(let t=0;t<T;t++){
+      let k=0;
+      for(let c=1;c<27;c++)if(scores[c*T+t]>scores[k*T+t])k=c;
+      if(k&&k!==prev)greedy+=String.fromCharCode(k+96);
+      prev=k;
+    }
+    const hits=candidates(scores,dict,54);
+    const scoreBoth=usePrior=>hits.map(hit=>{
+      const ratio=arc/hit.word.length;
+      return {...hit,score:hit.score+(usePrior&&prior?1.35*Math.max(-6,prior.length[hit.word.length-2])-Math.max(0,flipped):0)-(usePrior?2:3)*Math.max(0,ratio-(usePrior?2.9:2.75))**1.3};
+    }).sort((a,b)=>b.score-a.score);
+    for(const pool of [all,raw])for(const [k,{word,score}] of scoreBoth(pool===all).entries()){
+      let v=pool.get(word);
+      if(!v)pool.set(word,v={word,votes:0,best:-Infinity,mass:0,first:0});
+      const quality=score/Math.max(2,word.length);
       v.best=Math.max(v.best,quality);
       v.votes++;
+      if(word===greedy)v.free=(v.free||0)+1;
       if(!k)v.support=(v.support||0)|(1<<models.indexOf(infer));
       if(!k)v.first++;
-      v.mass+=Math.exp(Math.max(-24,quality*1.6))*(k===0?1:.4);
+      v.mass+=Math.exp(Math.max(-24,quality*3.4))*(k===0?1:.4);
     }
   }
-  return [...all.values()].sort((a,b)=>b.mass-a.mass).slice(0,4);
+  }
+  const ranked=map=>[...map.values()].sort((a,b)=>b.mass-a.mass).slice(0,4);
+  const plain=ranked(raw),best=plain[0];
+  if(best&&best.support===(1<<models.length)-1&&best.mass>3*(plain[1]?.mass||0))return plain;
+  return ranked(all);
 }
 
 // Split only at sustained travel between words or a pause followed by travel.
@@ -177,10 +244,10 @@ export function readMotion(infer,dict,path,fps){
     const best=top[0];
     // Abstain when only one network supports the reading, a competing
     // spelling is nearly as strong, or short fragments explain the motion.
-    if(best&&best.support===3&&best.first>=4&&best.best>-1.65&&best.mass>.16&&
+    if(best&&(b-a<fps*4.5||best.word.length>=4||best.support===(1<<infer.length)-1)&&(best.support&(best.support-1))!==0&&best.first>=4&&best.best>-1.65&&best.mass>.014&&
        (best.word.length>2||best.first>=9&&best.best>-.45)&&
        best.mass>1.55*(top[1]?.mass||0)){
-      result.push({a,b,words:top.filter(t=>t.mass>top[0].mass*.23&&t.first>0&&t.support===3).slice(0,3).map(t=>t.word)});
+      result.push({a,b,free:best.free||0,support:best.support,words:top.filter(t=>t.mass>top[0].mass*.23&&t.first>0&&(t.support&(t.support-1))!==0).slice(0,3).map(t=>t.word)});
     }
   };
   const split=(a,b)=>{

@@ -1,17 +1,24 @@
 import {network,lexicon,readMotion} from "./recognition.js";
+
 let ready;
 async function init(){
-  const [model,mixed,list]=await Promise.all(["motion-model.json","print-model.json","words.txt"].map(async file=>{
-    const r=await fetch(new URL(file,import.meta.url));
-    if(!r.ok)throw Error("Model unavailable");
-    return r.text();
+  const names=["motion","print","residual","flight","orientation"];
+  const files=[...names.map(name=>name+"-model.json"),"words.txt","additional.txt"];
+  const data=await Promise.all(files.map(async file=>{
+    const response=await fetch(new URL(file,import.meta.url));
+    if(!response.ok)throw Error("Model unavailable");
+    return response.text();
   }));
-  return [[network(JSON.parse(model)),network(JSON.parse(mixed))],lexicon(list.trim().split(/\s+/))];
+  const models=data.slice(0,names.length).map(value=>network(JSON.parse(value)));
+  models.geometry=models.pop();
+  const words=data.slice(names.length).join(" ").trim().split(/\s+/);
+  return [models,lexicon(words)];
 }
+
 self.onmessage=async({data:{path,fps,version}})=>{
   try{
-    const [infer,dict]=await (ready??=init());
-    self.postMessage({version,result:readMotion(infer,dict,path,fps)});
+    const [models,dict]=await (ready??=init());
+    self.postMessage({version,result:readMotion(models,dict,path,fps)});
   }catch{
     ready=null;
     self.postMessage({version,error:true});
