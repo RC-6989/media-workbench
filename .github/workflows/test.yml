@@ -42,3 +42,35 @@ jobs:
           try {await mobileUploads(browser,'http://127.0.0.1:8040/');}
           finally {await browser.close();}
           JS
+
+  videos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          pip -q install requests opencv-python-headless numpy
+          python3 -m py_compile training/supplement.py evaluation/*.py
+          python3 evaluation/videos.py
+          python3 evaluation/videos.py --holdout
+
+  generalization:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          pip -q install pyarrow requests numpy
+          export TRAJECTORY_FILE="$(mktemp)"
+          python3 evaluation/paths.py
+          node evaluation/compare.mjs

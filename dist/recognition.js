@@ -391,11 +391,20 @@ export function readMotion(infer, dict, path, fps) {
     const span = quantile(height, 0.9) - quantile(height, 0.1);
     const k = Math.max(3, Math.round(fps * 0.18)),
       context = Math.round(0.85 * fps);
+    // Wide letters can also leave space. Require faster travel than
+    // ordinary writing, measured along the path so bends count too.
+    const travel = [0], windows = [];
+    for (let i = a + 1; i <= b; i++) {
+      const step = path[i] && path[i - 1] ? distance(path[i], path[i - 1]) : 0;
+      travel.push(travel.at(-1) + step);
+      if (i >= a + k) windows.push(travel[i - a] - travel[i - a - k]);
+    }
+    const typical = quantile(windows, 0.5);
     const jumps = [];
     for (let i = a + context; i < b - context - k; i++) {
       if (!path[i] || !path[i + k]) continue;
       const dx = horizontal[i + k] - horizontal[i];
-      if (dx < Math.max(7, span * 0.65)) continue;
+      if (dx < Math.max(7, span * 0.65, typical * 2.5)) continue;
       const before = range(i - context, i + 1),
         after = range(i + k, i + k + context);
       const gap = quantile(after, 0.1) - quantile(before, 0.9);
