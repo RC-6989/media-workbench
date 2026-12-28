@@ -3,9 +3,9 @@ on: [push]
 permissions:
   contents: read
 jobs:
-  orientation:
+  projections:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -14,8 +14,9 @@ jobs:
         with:
           node-version: 24
       - run: |
-          pip -q install requests pyarrow numpy
-          pip -q install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip -q install pyarrow requests numpy
           python3 - <<'PY'
-          import train_orientation
+          import subprocess
+          subprocess.run(['python3','evaluation/paths.py'],check=True)
+          subprocess.run(['node','evaluation/compare.mjs'],check=True)
           PY
