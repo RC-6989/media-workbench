@@ -16,7 +16,7 @@ The browser estimates a two-dimensional stroke path from video. This is an exper
 
 ### Results on camera footage
 
-The [nine-video run](https://github.com/RC-6989/media-workbench/actions/runs/52285548194) produced two correct first choices and seven abstentions. On the original six, the baseline returned only “why.” Both successes came from the Unwritten Benchmark. No multiword clip was transcribed correctly. The first-choice result of “above” needed dictionary support and also listed the incorrect alternative “debts.”
+The [nine-video run](https://github.com/RC-6989/media-workbench/actions/runs/52286312845) produced two correct first choices and seven abstentions. On the original six, the baseline returned only “why.” Both successes came from the Unwritten Benchmark. No multiword clip was transcribed correctly. The first-choice result of “above” needed dictionary support and also listed the incorrect alternative “debts.”
 
 | Camera input | Frames with an estimated pose | First choice |
 | --- | ---: | --- |
@@ -36,7 +36,7 @@ The [nine-video run](https://github.com/RC-6989/media-workbench/actions/runs/522
 - Three more public recordings were reserved while developing the reader. The [frozen first run](https://github.com/RC-6989/media-workbench/actions/runs/52284165959) returned no words on all three. On two it locked onto the background. Any detector changes made after this test used those clips for debugging. Follow-up runs on them are development results.
 - In [Dex-Writing](https://github.com/Studeas/Dex-Writing) the author identifies the phrase as “Feel Good.” The [upright pen](https://x.com/EHuanglu/status/2132090341276959035) has a separate illustrated reconstruction, not a verified transcription. The [close black pen](https://x.com/gaoyy9/status/2132064896368205997) has no independently verified text. The last two can test tracking and whether anything was returned, but cannot establish transcription accuracy.
 
-An [intermediate version](https://github.com/RC-6989/media-workbench/actions/runs/52284888644) read “foe in too” for “Feel Good.” Varying the assumed tip length did not resolve that error. The candidate now checks for space between groups of strokes and requires a matching unconstrained spelling with a majority vote before reporting a fragment. This removed the false phrase. It did not recover the real one.
+An [intermediate version](https://github.com/RC-6989/media-workbench/actions/runs/52284888644) read “foe in too” for “Feel Good.” Varying the assumed tip length did not resolve that error. The candidate now checks for both persistent space and faster travel between groups of strokes and requires a matching unconstrained spelling with a majority vote before reporting a fragment. This removed the false phrase. It did not recover the real one.
 
 ### Decoder diagnostic
 
@@ -50,7 +50,7 @@ Before the change to word boundaries, the [paired comparison](https://github.com
 
 The third row of the table counts a suggestion only when at least one model also produced the same spelling without the dictionary. Other readings are marked **Low confidence** in the interface. This is an agreement signal, not calibrated confidence. 24 of the 64 synthetic words were outside the lexicon. Two of the four spelling models predate the word-disjoint split and may have seen the same spellings.
 
-The [follow-up diagnostic](https://github.com/RC-6989/media-workbench/actions/runs/52285593936) reruns the same trials after the segmentation change. See `RESULT diagnostic` in its log.
+A [spacing-only experiment](https://github.com/RC-6989/media-workbench/actions/runs/52285593936) broke wide letters into fragments. Its 23 correct and 86 incorrect outputs exposed a regression that was invisible on the video examples. The [revised test run](https://github.com/RC-6989/media-workbench/actions/runs/52286312845) requires both space and faster travel. See `RESULT diagnostic` in the generalization job for the updated counts.
 
 ### Reproduce
 
