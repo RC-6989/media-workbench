@@ -922,14 +922,7 @@ export function pen(id, root) {
         };
       }
       const path=projected().map(r=>r.point?[r.point.x*($("x").checked?-1:1),r.point.y*($("y").checked?-1:1)]:null);
-      let axes=null;
-      if(!mapping&&!manualExtension&&records[0]?.automatic){
-        axes=records.map(({pose})=>pose?[
-          (pose.b.x-pose.a.x)*($("x").checked?-1:1),
-          (pose.b.y-pose.a.y)*($("y").checked?-1:1)
-        ]:null);
-      }
-      reader.postMessage({version,path,axes,fps:(records.length-1)/(records.at(-1).t-records[0].t)});
+      reader.postMessage({version,path,fps:(records.length-1)/(records.at(-1).t-records[0].t)});
     },180);
   }
   function render() {
@@ -1092,7 +1085,7 @@ export function pen(id, root) {
         show(t);
         if(plain){
           const match=follow(luminance(raw.data),automatic?raw.data:undefined);
-          records[i]=feature?{...match,t}:{...match,point:tip(match.pose,offset()),automatic,t};
+          records[i]=feature?{...match,t}:{...match,point:tip(match.pose,offset()),t};
           overlay(match.pose);
         }else records[i]={...next(find(raw.data,color,tolerance,area)),t};
         progress.value=j+1;

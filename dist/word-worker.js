@@ -15,10 +15,10 @@ async function init(){
   return [models,lexicon(words)];
 }
 
-self.onmessage=async({data:{path,fps,version,axes}})=>{
+self.onmessage=async({data:{path,fps,version}})=>{
   try{
     const [models,dict]=await (ready??=init());
-    self.postMessage({version,result:readMotion(models,dict,path,fps,axes)});
+    self.postMessage({version,result:readMotion(models,dict,path,fps)});
   }catch{
     ready=null;
     self.postMessage({version,error:true});

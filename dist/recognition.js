@@ -233,7 +233,7 @@ export function readWord(models,dict,input){
 
 // Split only at sustained travel between words or a pause followed by travel.
 // Never bridge a loss of tracking that spans more than a few frames.
-export function readMotion(infer,dict,path,fps,axes=null){
+export function readMotion(infer,dict,path,fps){
   const valid=path.filter(Boolean);
   if(valid.length<14||valid.length<path.length*.72)return [];
   const result=[],limit=Math.max(3,Math.round(.16*fps));
@@ -246,40 +246,48 @@ export function readMotion(infer,dict,path,fps,axes=null){
     const best=top[0];
     // Abstain when only one network supports the reading, a competing
     // spelling is nearly as strong, or short fragments explain the motion.
-    if(best&&(b-a<fps*4.5||best.word.length>=4||best.support===(1<<infer.length)-1)&&(best.support&(best.support-1))!==0&&best.first>=4&&best.best>-1.65&&best.mass>.014&&
+    if(!best)return;
+    // Cutting through a single letter can create a plausible short word.
+    // For inferred boundaries require a dictionary-free reading plus
+    // first-place votes from a supermajority of the spelling models.
+    if((a>start||b<path.findLastIndex(Boolean))&&infer.length>1){
+      const support=infer.filter((_,i)=>best.support&(1<<i)).length;
+      if(!best.free||support<=infer.length/2)return;
+    }
+    if((b-a<fps*4.5||best.word.length>=4||best.support===(1<<infer.length)-1)&&(best.support&(best.support-1))!==0&&best.first>=4&&best.best>-1.65&&best.mass>.014&&
        (best.word.length>2||best.first>=9&&best.best>-.45)&&
        best.mass>1.55*(top[1]?.mass||0)){
-      // A hidden nib can be substantially closer to or farther from
-      // the hand than the default estimate. Check the same time interval
-      // at four other extensions. No expected text is used to select one.
-      let agreement=1;
-      if(axes){
-        const section=path.slice(a,b+1).map((p,i)=>p&&axes[a+i]?[p,axes[a+i]]:null).filter(Boolean);
-        if(section.length<xy.length*.9)return;
-        for(const delta of [-.30,.30,-.15,.15]){
-          const view=section.map(([[x,y],[u,v]])=>[x+delta*u,y+delta*v]);
-          const alternative=readWord(infer,dict,view)[0];
-          if(alternative?.word===best.word&&alternative.first>=2)agreement++;
-        }
-        if(agreement<3)return;
-      }
-      result.push({a,b,agreement:axes?agreement:null,free:best.free||0,support:best.support,words:top.filter(t=>t.mass>top[0].mass*.23&&t.first>0&&(t.support&(t.support-1))!==0).slice(0,3).map(t=>t.word)});
+      result.push({a,b,free:best.free||0,support:best.support,words:top.filter(t=>t.mass>top[0].mass*.23&&t.first>0&&(t.support&(t.support-1))!==0).slice(0,3).map(t=>t.word)});
     }
   };
   const split=(a,b)=>{
-    const k=Math.max(2,Math.round(fps*.12));
-    const speed=[];
-    for(let i=a;i<=b-k;i++)if(path[i]&&path[i+k])speed.push(distance(path[i],path[i+k]));
-    const typical=quantile(speed,.5);
-    let last=a;
-    for(let i=a+k*3;i<b-k*4;i++){
+    // A fast movement may be a crossbar or a return stroke within
+    // a letter. Require persistent space between the two stroke groups.
+    const points=path.slice(a,b+1).filter(Boolean);
+    const state=normalize(points);
+    if(!state)return segment(a,b);
+    const {roll}=state;
+    const horizontal=path.map(p=>p?p[0]*Math.cos(roll)+p[1]*Math.sin(roll):null);
+    const range=(i,j)=>horizontal.slice(i,j).filter(x=>x!==null);
+    const height=state.xy.map(p=>p[1]);
+    const span=quantile(height,.9)-quantile(height,.1);
+    const k=Math.max(3,Math.round(fps*.18)),context=Math.round(.85*fps);
+    const jumps=[];
+    for(let i=a+context;i<b-context-k;i++){
       if(!path[i]||!path[i+k])continue;
-      const d=distance(path[i],path[i+k]);
-      if(d<Math.max(8,typical*3.5))continue;
-      const pause=path[i-k*2]&&distance(path[i-k*2],path[i])<typical*.55;
-      if(!pause&&d<typical*5)continue;
-      if(i-last<fps*.55||b-i<fps*.55)continue;
-      segment(last,i);last=i+k;i+=k*2;
+      const dx=horizontal[i+k]-horizontal[i];
+      if(dx<Math.max(7,span*.65))continue;
+      const before=range(i-context,i+1),after=range(i+k,i+k+context);
+      const gap=quantile(after,.1)-quantile(before,.9);
+      if(gap>Math.max(6,span*.5))jumps.push({i,gap});
+    }
+    const cuts=[];
+    for(const j of jumps.sort((u,v)=>v.gap-u.gap)){
+      if(cuts.every(c=>Math.abs(c-j.i)>context+k))cuts.push(j.i);
+    }
+    let last=a;
+    for(const cut of cuts.sort((x,y)=>x-y)){
+      segment(last,cut);last=cut+k;
     }
     segment(last,b);
   };
