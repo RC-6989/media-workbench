@@ -1,11 +1,11 @@
-name: Motion experiments
-on: [push]
+name: Test media algorithms
+on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  formatting:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -13,15 +13,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: node --test
       - run: |
-          pip -q install black==25.1.0
-          black evaluation/*.py training/supplement.py
-          npm install --no-save --ignore-scripts prettier@3.5.3
-          node_modules/.bin/prettier --write --print-width 100 dist/recognition.js dist/word-worker.js dist/flow.js dist/locate.js evaluation/track.mjs evaluation/compare.mjs geometry.test.mjs
-          python3 - <<'PY'
-          import base64
-          for file in ["evaluation/videos.py","evaluation/paths.py","training/supplement.py","dist/recognition.js","dist/word-worker.js","dist/flow.js","dist/locate.js","evaluation/track.mjs","evaluation/compare.mjs","geometry.test.mjs"]:
-           encoded=base64.b64encode(open(file,'rb').read()).decode()
-           for i in range(0,len(encoded),2900):
-            print("SOURCE",file,encoded[i:i+2900])
-          PY
+          for file in dist/*.js; do node --check "$file"; done
+      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1 @ffmpeg-installer/linux-x64@4.1.0
+      - run: |
+          python3 -m http.server 8040 --bind 127.0.0.1 --directory dist &
+          node smoke.mjs
+
+  mobile-webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1
+      - run: npx playwright-core install --with-deps webkit
+      - run: |
+          python3 -m http.server 8040 --bind 127.0.0.1 --directory dist &
+          node --input-type=module <<'JS'
+          import {webkit} from 'playwright-core';
+          import {mobileUploads} from './mobile-check.mjs';
+          const browser=await webkit.launch();
+          try {await mobileUploads(browser,'http://127.0.0.1:8040/');}
+          finally {await browser.close();}
+          JS

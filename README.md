@@ -2,7 +2,7 @@
 
 [Open Media Workbench](https://media-workbench-rust.vercel.app/) · [Try the pen tracer](https://media-workbench-rust.vercel.app/#pen) · [Sample sources](SAMPLES.md)
 
-Media Workbench is a collection of six browser tools for handwriting, documents, photos and video. Open a file or try an example from real footage or photographs, adjust the result and download it. Your files stay in the browser. No account or API key is required. The word reader loads two small models from the site and runs them in the browser.
+Media Workbench is a collection of six browser tools for handwriting, documents, photos and video. Open a file or try an example from real footage or photographs, adjust the result and download it. Your files stay in the browser. No account or API key is required. The word reader loads local models from the site and runs them in the browser.
 
 ![Calligraphy in the pen tracking sample](dist/samples/writing.jpg)
 
@@ -33,14 +33,14 @@ Both tools look for the four edges of the page and remap the original pixels to 
 
 Open the [pen tracer](https://media-workbench-rust.vercel.app/#pen), choose a video and tap **Analyze video**. No gestures, markers or calibration are required. **Try hidden handwriting** runs the same detector and reader on a cropped recording of a real writer. The separate calligraphy example starts with a manually marked pen.
 
-For the best chance of a readable path, use a steady close-up of one English word. Keep the shaft and grip in frame. The two local neural networks compare the motion with English spellings. If the models disagree or tracking breaks down, the tool can return **No reliable word match**. Guesses can still be wrong. The reader is experimental and has limited success on real recordings.
+For the best chance of a readable path, use a steady close-up of one English word. Keep the shaft and grip in frame. Several local neural networks compare the motion with English spellings. A separate model estimates orientation and letter count. If the models disagree or tracking breaks down, the tool can return **No reliable word match**. Guesses can still be wrong. The reader is experimental and has limited success on real recordings.
 
 - Tap an estimate’s timestamp to inspect it. Trim the clip and analyze again to isolate a word. Each pass covers up to 900 samples.
 - To correct the track, tap the shaft and then the nib. For an obscured nib, tap the last visible point along the shaft and adjust **Hidden length**. Use **Tip or grip** to follow just one feature. Choose **Trace selection** to follow your points.
 - Review the trace for jumps and possible lifts. Adjust rotation, flip the view, correct perspective from visible corners or erase unwanted strokes. Motion alone cannot prove pen contact or uniquely recover depth.
 - Export PNG or SVG for the corrected drawing. CSV keeps source coordinates, motion flags and rendered points. Reopen a CSV to review the path again.
 
-[Model details and results on six real clips](HANDWRITING.md) explain the training data, limitations and errors.
+[Model details and results on nine real clips](HANDWRITING.md) explain the training data, limitations and errors.
 
 ## Development
 
