@@ -747,6 +747,26 @@ export function pen(id, root) {
         if(player.duration>.05) await waitForFrame(player,.001,new AbortController().signal);
         if(video!==player)return;
         setup(video.videoWidth, video.videoHeight, video.duration);
+        // Some decoders emit seeked while the canvas still contains
+        // an empty frame. Re-prime the decoder without advancing the
+        // selected time or changing a genuinely blank first frame.
+        const empty=()=>{
+          const data=raw.data;
+          for(let i=0;i<data.length;i+=64){
+            if(data[i]>6||data[i+1]>6||data[i+2]>6)return false;
+          }
+          return true;
+        };
+        if(empty()&&player.duration>.05){
+          const signal=new AbortController().signal;
+          await waitForFrame(player,Math.min(.12,player.duration/2),signal);
+          if(player!==video||running)return;
+          await waitForFrame(player,.001,signal);
+          if(player!==video||running)return;
+          await new Promise(resolve=>setTimeout(resolve,40));
+          if(player!==video||running)return;
+          show(0);
+        }
         if(example==="hidden"){
           $("analyze").click();
         }else if (example) {
