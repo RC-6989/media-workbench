@@ -26,7 +26,7 @@ export function locate(frames,w,h){
       votes[j*stride+D+Math.round((x*cos[j]+y*sin[j])/2)]+=weight;
     }
   }
-  let best=null,score=0;
+  let best=null,score=0;const list=[];
   for(let a=0;a<90;a++){
     const u=cos[a],v=sin[a],offset=a*stride+D,peaks=[];
     for(let t=-Math.ceil(D/2);t<=D/2;t++){
@@ -91,12 +91,20 @@ export function locate(frames,w,h){
       }
       const independence=.08+change/Math.max(1,total);
       const merit=independence*(1-.7*edges/Math.max(1,total))*(.32+.68*Math.abs(u))*(.18+.82*coherent/Math.max(1,total))*maximum*Math.min(1,length/diameter/3)*Math.min(1,diameter/14)**.7;
-      if(merit<=score)continue;
+
       const at=k=>{const r=peaks[i]+peaks[j],d=(k-Math.ceil(D/2))*2;return {x:r*u-d*v,y:r*v+d*u};};
       const first=at(lo),last=at(hi);
+      if(merit>1)list.push([first,last,diameter,merit,saturated/total]);
+      if(merit<=score)continue;
       score=merit;
       best={a:first.y<last.y?first:last,b:first.y<last.y?last:first,diameter:Math.min(60,diameter),score};
     }
+  }
+  const picks=[];
+  for(const [a,b,d,s,c] of list.sort((p,q)=>q[3]-p[3])){
+    if(picks.some(([x,y])=>Math.hypot(x-(a.x+b.x)/2,y-(a.y+b.y)/2)<30))continue;
+    picks.push([(a.x+b.x)/2,(a.y+b.y)/2]);
+    if(picks.length<=18)console.log("PROP",...[a.x,a.y,b.x,b.y,d,s,c*100].map(Math.round));
   }
   return score>=.65?best:null;
 }
