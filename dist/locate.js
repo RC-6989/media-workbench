@@ -62,7 +62,7 @@ export function locate(frames,w,h){
       // Ruling, blinds and the edges of furniture can move with the camera.
       // Reward a continuous interior with contrast against BOTH flanks.
       const center=peaks[i]+peaks[j];
-      let total=0,coherent=0;
+      let total=0,coherent=0,change=0,edges=0,saturated=0;
       for(let k=lo;k<=hi;k+=3){
         const d=(k-Math.ceil(D/2))*2;
         const sample=t=>{
@@ -76,9 +76,21 @@ export function locate(frames,w,h){
           const dl=p[l+c]-p[m+c],dr=p[r+c]-p[m+c];
           if(dl*dr>0)contrast=Math.max(contrast,Math.min(Math.abs(dl),Math.abs(dr)));
         }
+        // Coarse color change at the center avoids ranking a thin
+        // background edge above a surface which moves independently.
+        let diff=0;
+        for(const f of others)diff=Math.max(diff,Math.abs(p[m+1]-f[m+1]));
+        change+=Math.min(1,diff/62);
+        for(const t of [-1.4,1.4,-2,2]){
+          const q=sample(t);
+          if(q>=0&&costs[q>>2]>.16)edges+=.25;
+        }
+        const spread=Math.max(p[m],p[m+1],p[m+2])-Math.min(p[m],p[m+1],p[m+2]);
+        saturated+=Math.min(1,spread/80);
         coherent+=Math.min(1,contrast/42);total++;
       }
-      const merit=(.18+.82*coherent/Math.max(1,total))*maximum*Math.min(1,length/diameter/3)*Math.min(1,diameter/14)**.7;
+      const independence=.08+change/Math.max(1,total);
+      const merit=independence*(1-.7*edges/Math.max(1,total))*(.32+.68*Math.abs(u))*(.18+.82*coherent/Math.max(1,total))*maximum*Math.min(1,length/diameter/3)*Math.min(1,diameter/14)**.7;
       if(merit<=score)continue;
       const at=k=>{const r=peaks[i]+peaks[j],d=(k-Math.ceil(D/2))*2;return {x:r*u-d*v,y:r*v+d*u};};
       const first=at(lo),last=at(hi);
@@ -86,5 +98,5 @@ export function locate(frames,w,h){
       best={a:first.y<last.y?first:last,b:first.y<last.y?last:first,diameter:Math.min(60,diameter),score};
     }
   }
-  return score>=1.1?best:null;
+  return score>=.65?best:null;
 }
