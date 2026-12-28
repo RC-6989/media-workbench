@@ -58,8 +58,27 @@ export function locate(frames,w,h){
         if(sum>maximum){maximum=sum;lo=start;hi=k;}
       }
       const length=(hi-lo)*2;
-      if(length<Math.max(25,diameter*1.75))continue;
-      const merit=maximum*Math.min(1,length/diameter/3)*Math.min(1,diameter/14)**.7;
+      if(length<Math.max(25,diameter*1.75)||length>diameter*22)continue;
+      // Ruling, blinds and the edges of furniture can move with the camera.
+      // Reward a continuous interior with contrast against BOTH flanks.
+      const center=peaks[i]+peaks[j];
+      let total=0,coherent=0;
+      for(let k=lo;k<=hi;k+=3){
+        const d=(k-Math.ceil(D/2))*2;
+        const sample=t=>{
+          const x=Math.round((center+t*diameter)*u-d*v),y=Math.round((center+t*diameter)*v+d*u);
+          return x<0||y<0||x>=w||y>=h?-1:4*(y*w+x);
+        };
+        const l=sample(-.72),r=sample(.72),m=sample(0);
+        if(l<0||m<0||r<0)continue;
+        let contrast=0;
+        for(let c=0;c<3;c++){
+          const dl=p[l+c]-p[m+c],dr=p[r+c]-p[m+c];
+          if(dl*dr>0)contrast=Math.max(contrast,Math.min(Math.abs(dl),Math.abs(dr)));
+        }
+        coherent+=Math.min(1,contrast/42);total++;
+      }
+      const merit=(.18+.82*coherent/Math.max(1,total))*maximum*Math.min(1,length/diameter/3)*Math.min(1,diameter/14)**.7;
       if(merit<=score)continue;
       const at=k=>{const r=peaks[i]+peaks[j],d=(k-Math.ceil(D/2))*2;return {x:r*u-d*v,y:r*v+d*u};};
       const first=at(lo),last=at(hi);
@@ -67,5 +86,5 @@ export function locate(frames,w,h){
       best={a:first.y<last.y?first:last,b:first.y<last.y?last:first,diameter:Math.min(60,diameter),score};
     }
   }
-  return score>=1.9?best:null;
+  return score>=1.1?best:null;
 }
