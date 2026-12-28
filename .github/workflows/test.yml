@@ -3,9 +3,9 @@ on: [push]
 permissions:
   contents: read
 jobs:
-  motion:
+  approach:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -14,9 +14,8 @@ jobs:
         with:
           node-version: 24
       - run: |
-          pip -q install requests opencv-python-headless numpy
-          export SAVE_POSES=1
+          pip -q install requests pyarrow numpy
+          pip -q install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
           python3 - <<'PY'
-          import subprocess
-          subprocess.run(['python3','evaluation/videos.py'],check=True)
+          import train_flight
           PY
