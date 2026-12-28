@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 const file=name=>readFileSync(new URL('../dist/'+name,import.meta.url),'utf8');
-const examples=JSON.parse(readFileSync('/tmp/trajectories.json'));
+const examples=JSON.parse(readFileSync(process.env.TRAJECTORY_FILE));
 async function evaluate(label,script,names,extra=false){
   const {network,lexicon,readMotion}=await import(script);
   const models=names.map(n=>network(JSON.parse(file(n+'-model.json'))));
@@ -27,5 +27,4 @@ async function evaluate(label,script,names,extra=false){
   console.log('INFO agreement',label,JSON.stringify(confidence));
   console.log('RESULT diagnostic',label,JSON.stringify(checks));
 }
-await evaluate("live","../dist/recognition.js",['motion','print']);
-await evaluate("candidate","./recognition.mjs",['motion','print','residual','flight'],true);
+await evaluate("candidate","../dist/recognition.js",['motion','print','residual','flight'],true);

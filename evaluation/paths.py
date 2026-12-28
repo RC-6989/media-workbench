@@ -1,4 +1,6 @@
-import requests,os
+import requests,os,tempfile
+scratch=tempfile.TemporaryDirectory()
+parquet=os.path.join(scratch.name,"paths.parquet")
 src="https://huggingface.co/datasets/breitburg/penpal/resolve/8dd7247be2b7027a7451d44592044a9721be43e4/train.parquet"
 import pyarrow.parquet as pq
 def fetch():
@@ -6,17 +8,17 @@ def fetch():
  print('INFO header',r.status_code,r.headers.get('content-range'))
  if r.status_code==206:
   size=int(r.headers['content-range'].split('/')[-1])
-  with open('/tmp/p.parquet','wb') as f:
+  with open(parquet,'wb') as f:
    f.seek(size-8388608);f.write(r.content)
-  d=pq.ParquetFile('/tmp/p.parquet')
+  d=pq.ParquetFile(parquet)
   print('INFO groups',d.num_row_groups,d.metadata.row_group(0).num_rows,d.metadata.row_group(0).total_byte_size)
-  with open('/tmp/p.parquet','r+b') as f:
+  with open(parquet,'r+b') as f:
    f.write(requests.get(src+'?download=true',headers={'Range':'bytes=0-165000000'},timeout=90).content)
  else:
   r.raise_for_status()
-  with open('/tmp/p.parquet','wb') as f:
+  with open(parquet,'wb') as f:
    for chunk in r.iter_content(1024*1024): f.write(chunk)
- return pq.ParquetFile('/tmp/p.parquet')
+ return pq.ParquetFile(parquet)
 import numpy as np,random,re,json
 random.seed(31274)
 d=fetch()
@@ -92,4 +94,4 @@ for source in ['composed','synthetic']:
   if xy is None:xy=compose(w,True)
   for view,data in [('clean',xy),('oblique',oblique(xy))]:
    rows.append([source,view,w,(50*data).T.round(4).tolist()])
-json.dump(rows,open('/tmp/trajectories.json','w'))
+json.dump(rows,open(os.environ['TRAJECTORY_FILE'],'w'))

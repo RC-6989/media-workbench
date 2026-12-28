@@ -90,7 +90,7 @@ export function locate(frames,w,h){
       const independence=.08+change/Math.max(1,total);
       // Wider candidates contain more trackable points. Cap the bonus
       // so a broad patch of the hand cannot win on area alone.
-      const areaWeight=Math.sqrt(Math.min(diameter,.06*Math.min(w,h)));
+      const areaWeight=Math.sqrt(Math.min(diameter,.08*Math.min(w,h)));
       const merit=areaWeight*independence*(1-.7*edges/Math.max(1,total))*(.32+.68*Math.abs(u))*(.18+.82*coherent/Math.max(1,total))*maximum*Math.min(1,length/diameter/3)*Math.min(1,diameter/14)**.7;
       if(merit<=score)continue;
       const at=k=>{const r=peaks[i]+peaks[j],d=(k-Math.ceil(D/2))*2;return {x:r*u-d*v,y:r*v+d*u};};

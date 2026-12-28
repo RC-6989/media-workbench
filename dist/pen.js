@@ -902,7 +902,7 @@ export function pen(id, root) {
             note.textContent="Try a shorter range around one word. Check that the blue line stays on the pen.";
             return;
           }
-          for(const {a,b,words:options} of data.result){
+          for(const {a,b,free,words:options} of data.result){
             const row=document.createElement("div"),time=document.createElement("button");
             time.textContent=records[a].t.toFixed(1)+"–"+records[b].t.toFixed(1)+" s";
             time.onclick=()=>{pause();move(records[a].t);};
@@ -911,9 +911,14 @@ export function pen(id, root) {
               const el=document.createElement(i?"span":"strong");
               el.textContent=word;row.append(el);
             }
+            if(!free){
+              const flag=document.createElement("span");
+              flag.textContent="Low confidence";
+              row.append(flag);
+            }
             words.append(row);
           }
-          note.textContent="Ranked English guesses from motion. Check the trace before relying on them.";
+          note.textContent=data.result.some(r=>!r.free)?"Low confidence means the reader needed the word list to get that spelling. Check the trace.":"A reader also found the leading spelling without the word list. Check the trace for tracking errors.";
         };
       }
       const path=projected().map(r=>r.point?[r.point.x*($("x").checked?-1:1),r.point.y*($("y").checked?-1:1)]:null);

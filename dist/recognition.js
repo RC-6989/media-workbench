@@ -24,7 +24,7 @@ export function network(model){
         }
         if(d){
           const residual=model.length===10&&out.length===signal.length;
-          for(let t=0;t<T;t++)out[y+t]=Math.max(0,out[y+t]+(residual?.6*signal[y+t]:0));
+          for(let t=0;t<T;t++)out[y+t]=Math.max(0,out[y+t]+(residual ? .6*signal[y+t] : 0));
         }
       }
       signal=out;
@@ -185,7 +185,7 @@ export function readWord(models,dict,input){
   const trim=release(input);
   const state=normalize(trim?input.slice(0,trim):input);
   if(!state)return [];
-  const {xy,aspect}=state;
+  const {xy}=state;
   const all=new Map();
   const prior=models.geometry?geometry(models.geometry,xy):null;
   const raw=new Map();
@@ -196,32 +196,34 @@ export function readWord(models,dict,input){
     const projected=xy.map(([x,y])=>[x+y*angle,(y-x*angle)*stretch]);
     const arc=complexity(projected);
     for(const infer of models){
-    const scores=infer(projected);
-    if(!scores)continue;
-    let greedy="",prev=0;
-    for(let t=0;t<T;t++){
-      let k=0;
-      for(let c=1;c<27;c++)if(scores[c*T+t]>scores[k*T+t])k=c;
-      if(k&&k!==prev)greedy+=String.fromCharCode(k+96);
-      prev=k;
+      const scores=infer(projected);
+      if(!scores)continue;
+      let greedy="",prev=0;
+      for(let t=0;t<T;t++){
+        let k=0;
+        for(let c=1;c<27;c++)if(scores[c*T+t]>scores[k*T+t])k=c;
+        if(k&&k!==prev)greedy+=String.fromCharCode(k+96);
+        prev=k;
+      }
+      const hits=candidates(scores,dict,54);
+      // Keep a second ranking without the learned orientation. The
+      // geometry model can mistake long descenders for travel.
+      const scoreBoth=usePrior=>hits.map(hit=>{
+        const ratio=arc/hit.word.length;
+        return {...hit,score:hit.score+(usePrior&&prior?1.35*Math.max(-6,prior.length[hit.word.length-2])-Math.max(0,flipped):0)-(usePrior?2:3)*Math.max(0,ratio-(usePrior?2.9:2.75))**1.3};
+      }).sort((a,b)=>b.score-a.score);
+      for(const pool of [all,raw])for(const [k,{word,score}] of scoreBoth(pool===all).entries()){
+        let v=pool.get(word);
+        if(!v)pool.set(word,v={word,votes:0,best:-Infinity,mass:0,first:0});
+        const quality=score/Math.max(2,word.length);
+        v.best=Math.max(v.best,quality);
+        v.votes++;
+        if(word===greedy)v.free=(v.free||0)+1;
+        if(!k)v.support=(v.support||0)|(1<<models.indexOf(infer));
+        if(!k)v.first++;
+        v.mass+=Math.exp(Math.max(-24,quality*3.4))*(k===0?1:.4);
+      }
     }
-    const hits=candidates(scores,dict,54);
-    const scoreBoth=usePrior=>hits.map(hit=>{
-      const ratio=arc/hit.word.length;
-      return {...hit,score:hit.score+(usePrior&&prior?1.35*Math.max(-6,prior.length[hit.word.length-2])-Math.max(0,flipped):0)-(usePrior?2:3)*Math.max(0,ratio-(usePrior?2.9:2.75))**1.3};
-    }).sort((a,b)=>b.score-a.score);
-    for(const pool of [all,raw])for(const [k,{word,score}] of scoreBoth(pool===all).entries()){
-      let v=pool.get(word);
-      if(!v)pool.set(word,v={word,votes:0,best:-Infinity,mass:0,first:0});
-      const quality=score/Math.max(2,word.length);
-      v.best=Math.max(v.best,quality);
-      v.votes++;
-      if(word===greedy)v.free=(v.free||0)+1;
-      if(!k)v.support=(v.support||0)|(1<<models.indexOf(infer));
-      if(!k)v.first++;
-      v.mass+=Math.exp(Math.max(-24,quality*3.4))*(k===0?1:.4);
-    }
-  }
   }
   const ranked=map=>[...map.values()].sort((a,b)=>b.mass-a.mass).slice(0,4);
   const plain=ranked(raw),best=plain[0];
