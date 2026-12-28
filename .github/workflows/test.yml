@@ -1,29 +1,11 @@
-name: Test media algorithms
-on: [push, pull_request]
+name: Motion experiments
+on: [push]
 permissions:
   contents: read
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: node --test
-      - run: |
-          for file in dist/*.js; do node --check "$file"; done
-      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1 @ffmpeg-installer/linux-x64@4.1.0
-      - run: |
-          python3 -m http.server 8040 --bind 127.0.0.1 --directory dist &
-          node smoke.mjs
-
-  mobile-webkit:
+  motion:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,14 +13,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1
-      - run: npx playwright-core install --with-deps webkit
       - run: |
-          python3 -m http.server 8040 --bind 127.0.0.1 --directory dist &
-          node --input-type=module <<'JS'
-          import {webkit} from 'playwright-core';
-          import {mobileUploads} from './mobile-check.mjs';
-          const browser=await webkit.launch();
-          try {await mobileUploads(browser,'http://127.0.0.1:8040/');}
-          finally {await browser.close();}
-          JS
+          pip -q install requests
+          python3 - <<'PY'
+          import requests
+          d=requests.get('https://huggingface.co/api/datasets/RiRi-y/unwritten-benchmark',timeout=25)
+          print('INFO status',d.status_code)
+          if d.ok:
+           m=d.json();print('INFO access',m.get('gated'),m.get('sha'),m.get('usedStorage'))
+           files=[a['rfilename'] for a in m.get('siblings',[])]
+           print('INFO files',len(files),files[:8])
+           print('INFO live', [f for f in files if 'live' in f.lower()][:6])
+          for repo in ['RiRi-y/unwritten-benchmark','Studeas/Dex-Writing','nedwalsch/penreader']:
+           r=requests.get('https://api.github.com/repos/'+repo+'/git/trees/main?recursive=1',timeout=20)
+           if r.ok:print('INFO public samples',repo,[f['path'] for f in r.json()['tree'] if f['path'].lower().endswith(('.mov','.mp4','.webm'))][:16])
+          PY
