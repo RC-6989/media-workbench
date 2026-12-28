@@ -26,7 +26,7 @@ export function locate(frames,w,h){
       votes[j*stride+D+Math.round((x*cos[j]+y*sin[j])/2)]+=weight;
     }
   }
-  let best=null,score=0;const list=[];
+  let best=null,score=0;
   for(let a=0;a<90;a++){
     const u=cos[a],v=sin[a],offset=a*stride+D,peaks=[];
     for(let t=-Math.ceil(D/2);t<=D/2;t++){
@@ -62,7 +62,7 @@ export function locate(frames,w,h){
       // Ruling, blinds and the edges of furniture can move with the camera.
       // Reward a continuous interior with contrast against BOTH flanks.
       const center=peaks[i]+peaks[j];
-      let total=0,coherent=0,change=0,edges=0,saturated=0;
+      let total=0,coherent=0,change=0,edges=0;
       for(let k=lo;k<=hi;k+=3){
         const d=(k-Math.ceil(D/2))*2;
         const sample=t=>{
@@ -85,26 +85,19 @@ export function locate(frames,w,h){
           const q=sample(t);
           if(q>=0&&costs[q>>2]>.16)edges+=.25;
         }
-        const spread=Math.max(p[m],p[m+1],p[m+2])-Math.min(p[m],p[m+1],p[m+2]);
-        saturated+=Math.min(1,spread/80);
         coherent+=Math.min(1,contrast/42);total++;
       }
       const independence=.08+change/Math.max(1,total);
-      const merit=independence*(1-.7*edges/Math.max(1,total))*(.32+.68*Math.abs(u))*(.18+.82*coherent/Math.max(1,total))*maximum*Math.min(1,length/diameter/3)*Math.min(1,diameter/14)**.7;
-
+      // Wider candidates contain more trackable points. Cap the bonus
+      // so a broad patch of the hand cannot win on area alone.
+      const areaWeight=Math.sqrt(Math.min(diameter,.06*Math.min(w,h)));
+      const merit=areaWeight*independence*(1-.7*edges/Math.max(1,total))*(.32+.68*Math.abs(u))*(.18+.82*coherent/Math.max(1,total))*maximum*Math.min(1,length/diameter/3)*Math.min(1,diameter/14)**.7;
+      if(merit<=score)continue;
       const at=k=>{const r=peaks[i]+peaks[j],d=(k-Math.ceil(D/2))*2;return {x:r*u-d*v,y:r*v+d*u};};
       const first=at(lo),last=at(hi);
-      if(merit>1)list.push([first,last,diameter,merit,saturated/total]);
-      if(merit<=score)continue;
       score=merit;
       best={a:first.y<last.y?first:last,b:first.y<last.y?last:first,diameter:Math.min(60,diameter),score};
     }
   }
-  const picks=[];
-  for(const [a,b,d,s,c] of list.sort((p,q)=>q[3]-p[3])){
-    if(picks.some(([x,y])=>Math.hypot(x-(a.x+b.x)/2,y-(a.y+b.y)/2)<30))continue;
-    picks.push([(a.x+b.x)/2,(a.y+b.y)/2]);
-    if(picks.length<=18)console.log("PROP",...[a.x,a.y,b.x,b.y,d,s,c*100].map(Math.round));
-  }
-  return score>=.65?best:null;
+  return score>=2?best:null;
 }
