@@ -1,11 +1,51 @@
-name: Motion experiments
-on: [push]
+name: Test media algorithms
+on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  probe:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test
+      - run: |
+          for file in dist/*.js; do node --check "$file"; done
+      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1 @ffmpeg-installer/linux-x64@4.1.0
+      - run: |
+          python3 -m http.server 8040 --bind 127.0.0.1 --directory dist &
+          node smoke.mjs
+
+  mobile-webkit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1
+      - run: npx playwright-core install --with-deps webkit
+      - run: |
+          python3 -m http.server 8040 --bind 127.0.0.1 --directory dist &
+          node --input-type=module <<'JS'
+          import {webkit} from 'playwright-core';
+          import {mobileUploads} from './mobile-check.mjs';
+          const browser=await webkit.launch();
+          try {await mobileUploads(browser,'http://127.0.0.1:8040/');}
+          finally {await browser.close();}
+          JS
+
+  videos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,9 +55,6 @@ jobs:
           node-version: 24
       - run: |
           pip -q install requests opencv-python-headless numpy
-          export SAVE_POSES=1
-          python3 - <<'PY'
-          import subprocess
-          subprocess.run(['python3','evaluation/videos.py'],check=True)
-          subprocess.run(['python3','evaluation/videos.py','--holdout'],check=True)
-          PY
+          python3 -m py_compile training/supplement.py evaluation/*.py
+          python3 evaluation/videos.py
+          python3 evaluation/videos.py --holdout

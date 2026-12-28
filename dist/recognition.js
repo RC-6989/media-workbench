@@ -233,7 +233,7 @@ export function readWord(models,dict,input){
 
 // Split only at sustained travel between words or a pause followed by travel.
 // Never bridge a loss of tracking that spans more than a few frames.
-export function readMotion(infer,dict,path,fps){
+export function readMotion(infer,dict,path,fps,axes=null){
   const valid=path.filter(Boolean);
   if(valid.length<14||valid.length<path.length*.72)return [];
   const result=[],limit=Math.max(3,Math.round(.16*fps));
@@ -249,7 +249,21 @@ export function readMotion(infer,dict,path,fps){
     if(best&&(b-a<fps*4.5||best.word.length>=4||best.support===(1<<infer.length)-1)&&(best.support&(best.support-1))!==0&&best.first>=4&&best.best>-1.65&&best.mass>.014&&
        (best.word.length>2||best.first>=9&&best.best>-.45)&&
        best.mass>1.55*(top[1]?.mass||0)){
-      result.push({a,b,free:best.free||0,support:best.support,words:top.filter(t=>t.mass>top[0].mass*.23&&t.first>0&&(t.support&(t.support-1))!==0).slice(0,3).map(t=>t.word)});
+      // A hidden nib can be substantially closer to or farther from
+      // the hand than the default estimate. Check the same time interval
+      // at four other extensions. No expected text is used to select one.
+      let agreement=1;
+      if(axes){
+        const section=path.slice(a,b+1).map((p,i)=>p&&axes[a+i]?[p,axes[a+i]]:null).filter(Boolean);
+        if(section.length<xy.length*.9)return;
+        for(const delta of [-.30,.30,-.15,.15]){
+          const view=section.map(([[x,y],[u,v]])=>[x+delta*u,y+delta*v]);
+          const alternative=readWord(infer,dict,view)[0];
+          if(alternative?.word===best.word&&alternative.first>=2)agreement++;
+        }
+        if(agreement<3)return;
+      }
+      result.push({a,b,agreement:axes?agreement:null,free:best.free||0,support:best.support,words:top.filter(t=>t.mass>top[0].mass*.23&&t.first>0&&(t.support&(t.support-1))!==0).slice(0,3).map(t=>t.word)});
     }
   };
   const split=(a,b)=>{
